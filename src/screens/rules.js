@@ -21,7 +21,7 @@ export function renderRulesEditor(state) {
   const row = (r) => {
     const on = isActive(r);
     return `<div class="glass card rrow${on ? '' : ' rule-off'}">
-      <div class="rr-main" data-act="rule-edit" data-rule="${esc(r.id)}"><b>${esc(r.name)}</b><div class="mu">${TYPE_LABELS[r.type] || ''}${on ? '' : ' · désactivée'}</div></div>
+      <div class="rr-main" data-act="rule-edit" data-rule="${esc(r.id)}"><b>${esc(r.name)}</b><div class="mu">${r.entry === 'exact' ? 'Chiffre exact' : TYPE_LABELS[r.type] || ''}${on ? '' : ' · désactivée'}</div></div>
       <button class="tgl${on ? ' on' : ''}" role="switch" aria-checked="${on}" aria-label="${on ? 'Désactiver' : 'Activer'} ${esc(r.name)}" data-act="rule-toggle" data-rule="${esc(r.id)}"></button>
     </div>`;
   };
@@ -47,7 +47,7 @@ export function renderRuleForm(state) {
       <input class="in" id="rf-name" maxlength="${NAME_MAX}" placeholder="Ex. 10 minutes de lecture" value="${rule ? esc(rule.name) : ''}" autocomplete="off">
       ${
         rule
-          ? `<div class="mu" style="margin:-2px 4px 6px">Type : ${TYPE_LABELS[rule.type] || ''} (non modifiable)</div>`
+          ? `<div class="mu" style="margin:-2px 4px 6px">Type : ${rule.entry === 'exact' ? 'Chiffre exact' : TYPE_LABELS[rule.type] || ''} (non modifiable)</div>`
           : `<span class="lbl">Type</span>
         <label class="opt"><input type="radio" name="rf-type" value="check" checked><span><b>Case à cocher</b><small>Faite ou pas faite (appui long de 2 s).</small></span></label>
         <label class="opt"><input type="radio" name="rf-type" value="pair"><span><b>Matin et soir</b><small>Deux passages, comptés 50 % chacun.</small></span></label>`

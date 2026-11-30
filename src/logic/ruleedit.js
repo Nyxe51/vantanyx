@@ -5,6 +5,7 @@ import { isActive } from './rules.js';
 
 export const NAME_MAX = 60;
 export const GROUP_MAX = 40;
+// (le type « gauge » avec entry:'exact' s'affiche « Chiffre exact » dans screens/rules.js)
 export const TYPE_LABELS = { check: 'Case à cocher', pair: 'Matin et soir', gauge: 'Jauge' };
 export const CREATABLE_TYPES = ['check', 'pair'];
 

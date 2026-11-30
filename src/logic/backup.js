@@ -46,6 +46,7 @@ function cleanRule(r) {
     if (typeof r.unit === 'string' && r.unit) out.unit = r.unit.slice(0, 8);
     if (Array.isArray(r.steps) && r.steps.length >= 1 && r.steps.length <= 3 && r.steps.every((x) => isNum(x) && x > 0 && x <= 100000)) out.steps = r.steps;
     if (isNum(r.max) && r.max >= r.goal && r.max <= 100000) out.max = r.max;
+    if (r.entry === 'exact') out.entry = 'exact';
     if (typeof r.gaugeFrom === 'string' && DAY_KEY.test(r.gaugeFrom)) out.gaugeFrom = r.gaugeFrom;
   }
   if (r.type === 'pair') {

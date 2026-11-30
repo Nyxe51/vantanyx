@@ -25,7 +25,6 @@ export function derive(state, ranks) {
   return {
     today,
     values: day.v,
-    counts: day.n || {},
     records: countRecords(state.days, state.rules),
     pct,
     ex,

@@ -192,6 +192,7 @@ export const actions = {
     if (d.bg) state.ui.bg = d.bg;
     Object.assign(state.days, d.days);
     commit({ main: true, bg: !!d.bg, days: Object.keys(d.days) });
+    actions.migrateRules(); // une sauvegarde d'avant les chiffres exacts est remise à niveau
   },
 
   // Renvoie tout ce que l'appareil sait vers Firestore (à utiliser après une erreur d'envoi).
@@ -227,23 +228,16 @@ export const actions = {
     return { ok: true };
   },
 
-  // Vrai chiffre du jour (pompes, gainage…). n = null efface le chiffre. Un chiffre ≥ objectif valide la règle, sinon non.
+  // Chiffre exact du jour (pompes, gainage…) : il REMPLACE la valeur du jour. null = pas de chiffre (0).
+  // La règle compte au prorata (12 sur 20 = 60 %) et jamais plus de 100 %.
   setCount(id, n) {
     const rule = state.rules.find((r) => r.id === id);
-    if (!rule || !rule.count) return { error: 'Cette règle n’a pas de chiffre.' };
+    if (!rule || rule.entry !== 'exact') return { error: 'Cette règle n’a pas de chiffre.' };
     const [key, day] = todayDay();
-    day.n = day.n || {};
-    if (n === null) {
-      delete day.n[id];
-      if (!Object.keys(day.n).length) delete day.n;
-    } else {
-      day.n[id] = n;
-      day.v[id] = n >= rule.count.goal ? 1 : 0;
-      transient.pop = n >= rule.count.goal ? id : '';
-    }
+    day.v[id] = n === null ? 0 : n;
     refreshPct(day);
     commit({ day: key });
-    return { ok: true, validated: n !== null && n >= rule.count.goal };
+    return { ok: true, validated: n !== null && n >= rule.goal };
   },
 
   // Journée exceptionnelle (malade, voyage, jour off) : aujourd'hui est mis de côté, ou remis.
@@ -276,40 +270,44 @@ export const actions = {
 
   // Mises à niveau des règles déjà enregistrées (sans effet si déjà faites) :
   //  - « 1 minute de planche » devient « 1 minute de gainage » (la figure Planche du Sport ne bouge pas) ;
-  //  - le gainage reçoit son objectif chiffré (60 s) ;
-  //  - les pompes deviennent une jauge cumulée en répétitions (objectif 20) : les jours passés ne sont pas réécrits
-  //    (gaugeFrom dit à partir de quand la règle est une jauge), seul aujourd'hui est converti.
+  //  - pompes (20 rép.) et gainage (60 s) deviennent des règles à chiffre exact : on note le vrai chiffre, la règle compte
+  //    au prorata et plafonne à 100 %. Les jours passés ne sont pas réécrits (gaugeFrom dit à partir de quand la règle
+  //    est à chiffre ; avant, on lit le chiffre noté, ou « objectif atteint » si elle était cochée). Seul aujourd'hui est converti.
   migrateRules() {
+    const EXACT = { pompes: { goal: 20, unit: 'rép.' }, planche: { goal: 60, unit: 's' } };
     let changed = false;
-    let dayKey = null;
+    let dayChanged = false;
     state.rules = state.rules.map((x) => {
       let r = x;
       if (r.id === 'planche' && r.name === '1 minute de planche') r = { ...r, name: '1 minute de gainage' };
-      if (r.id === 'planche' && r.type === 'check' && !r.count) r = { ...r, count: { goal: 60, unit: 's' } };
-      if (r.id === 'pompes' && r.type === 'check') {
+      const cfg = EXACT[r.id];
+      if (cfg && r.type === 'check') {
         const { count, sub, ...rest } = r;
-        r = { ...rest, type: 'gauge', goal: 20, unit: 'rép.', steps: [5, 10], max: 500, gaugeFrom: todayKey() };
+        r = { ...rest, type: 'gauge', goal: cfg.goal, unit: cfg.unit, entry: 'exact', gaugeFrom: todayKey() };
         const day = state.days[todayKey()];
         if (day) {
-          const n = day.n && day.n.pompes;
-          const v = day.v && day.v.pompes;
+          const n = day.n && day.n[r.id];
+          const v = day.v && day.v[r.id];
           day.v = day.v || {};
-          day.v.pompes = typeof n === 'number' ? n : v === 1 ? 20 : 0;
+          day.v[r.id] = typeof n === 'number' ? n : v === 1 ? cfg.goal : 0;
           if (day.n) {
-            delete day.n.pompes;
+            delete day.n[r.id];
             if (!Object.keys(day.n).length) delete day.n;
           }
-          dayKey = todayKey();
+          dayChanged = true;
         }
+      } else if (cfg && r.type === 'gauge' && r.unit && r.entry !== 'exact') {
+        const { steps, max, ...rest } = r; // ancienne jauge à boutons rapides → chiffre exact
+        r = { ...rest, entry: 'exact' };
       }
       if (r !== x) changed = true;
       return r;
     });
     if (!changed) return;
     const what = { main: true };
-    if (dayKey) {
-      refreshPct(state.days[dayKey]);
-      what.day = dayKey;
+    if (dayChanged) {
+      refreshPct(state.days[todayKey()]);
+      what.day = todayKey();
     }
     commit(what);
   },

@@ -1,5 +1,5 @@
-// Vrais chiffres (pompes, gainage…) : une règle « à cocher » peut porter un objectif chiffré { goal, unit }.
-// Chaque jour garde ses chiffres dans day.n = { <idRègle>: nombre }. Saisir un chiffre ≥ objectif valide la règle.
+// Règles à chiffre exact (pompes, gainage) : jauge avec entry:'exact'. Le vrai chiffre du jour est dans day.v[id] ;
+// la règle compte au prorata (chiffre / objectif) et plafonne à 100 %.
 export const MAX_COUNT = 100000;
 
 // Valeur d'un jour pour une jauge chiffrée (pompes). Avant la conversion (gaugeFrom), la règle était « à cocher » :
@@ -12,21 +12,13 @@ export function gaugeValue(rule, key, day) {
   return v === 1 ? rule.goal : 0;
 }
 
-// Record de chaque règle chiffrée :
-//  - règle à chiffre unique (gainage) : plus grand chiffre noté ;
-//  - jauge chiffrée (pompes) : meilleur total sur une journée.
+// Record de chaque règle à chiffre exact (pompes, gainage) : meilleur chiffre sur une journée.
 export function countRecords(days, rules) {
   const out = {};
   for (const r of rules) {
+    if (r.type !== 'gauge' || r.entry !== 'exact') continue;
     let best = 0;
-    if (r.type === 'gauge' && r.unit) {
-      for (const [key, d] of Object.entries(days)) best = Math.max(best, gaugeValue(r, key, d));
-    } else if (r.count) {
-      for (const d of Object.values(days)) {
-        const n = d.n && d.n[r.id];
-        if (typeof n === 'number' && n > best) best = n;
-      }
-    } else continue;
+    for (const [key, d] of Object.entries(days)) best = Math.max(best, gaugeValue(r, key, d));
     if (best > 0) out[r.id] = best;
   }
   return out;
@@ -38,5 +30,5 @@ export function fmtCount(n, unit) {
   return `${n} ${unit}`;
 }
 
-// Pas des boutons − / + selon l'unité.
-export const stepsFor = (unit) => (unit === 's' ? [-10, -5, 5, 10] : [-5, -1, 1, 5]);
+// « 12 / 20 rép. » ou « 45 s / 1 min 00 ».
+export const fmtProgress = (n, goal, unit) => (unit === 's' ? `${fmtCount(n, 's')} / ${fmtCount(goal, 's')}` : `${n} / ${goal} ${unit}`);

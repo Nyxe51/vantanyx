@@ -95,7 +95,10 @@ function render() {
   // (seulement si le sous-écran est déjà ouvert : sinon un formulaire resté en mémoire empêcherait de le rouvrir)
   const subOpen = document.getElementById('sub').classList.contains('open');
   const typing = subOpen && ((route.sub === 'regle' && document.getElementById('rf-name')) || (route.sub === 'saisie' && document.getElementById('cn-val')));
-  if (!typing) setSub(route.sub ? subHtml(route.sub, state, d) : null);
+  if (!typing) {
+    setSub(route.sub ? subHtml(route.sub, state, d) : null);
+    if (route.sub === 'saisie') setTimeout(() => { const i = document.getElementById('cn-val'); if (i) { i.focus(); i.select(); } }, 50);
+  }
   shownDay = d.today;
 }
 
@@ -212,30 +215,13 @@ document.addEventListener('click', (e) => {
       setCounting(rule);
       openSub('saisie');
       break;
-    case 'cnt-step': {
-      const inp = document.getElementById('cn-val');
-      if (inp) inp.value = Math.min(MAX_COUNT, Math.max(0, (Number(inp.value) || 0) + Number(arg)));
+    case 'cnt-save':
+      saveCount();
       break;
-    }
-    case 'cnt-save': {
-      const raw = document.getElementById('cn-val').value.trim();
-      const v = Number(raw);
-      if (raw === '' || !Number.isFinite(v) || v < 0 || v > MAX_COUNT) {
-        showToast('Entre un nombre entre 0 et ' + MAX_COUNT + '.');
-        break;
-      }
-      const res = actions.setCount(getCounting(), Math.round(v));
-      if (res.error) showToast(res.error);
-      else {
-        closeSub();
-        showToast(res.validated ? 'Règle validée !' : 'Chiffre noté.');
-      }
-      break;
-    }
     case 'cnt-clear':
       actions.setCount(getCounting(), null);
       closeSub();
-      showToast('Chiffre effacé.');
+      showToast('Chiffre effacé, règle non validée.');
       break;
     case 'ex-on':
       if (window.confirm('Mettre cette journée de côté ?\n\nElle sera hors du % du mois et ne rapportera aucun XP. Tu pourras la remettre quand tu veux.')) actions.setExceptional(true);
@@ -254,6 +240,30 @@ document.addEventListener('click', (e) => {
       removeBackground();
       closeSub();
       break;
+  }
+});
+
+// Enregistre le chiffre saisi (pompes, gainage…).
+function saveCount() {
+  const raw = document.getElementById('cn-val').value.trim();
+  const v = Number(raw);
+  if (raw === '' || !Number.isFinite(v) || v < 0 || v > MAX_COUNT) {
+    showToast('Entre un nombre entre 0 et ' + MAX_COUNT + '.');
+    return;
+  }
+  const res = actions.setCount(getCounting(), Math.round(v));
+  if (res.error) showToast(res.error);
+  else {
+    closeSub();
+    showToast(res.validated ? 'Règle validée !' : 'Chiffre noté.');
+  }
+}
+
+// Touche Entrée dans le champ du chiffre : enregistre.
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.target && e.target.id === 'cn-val') {
+    e.preventDefault();
+    saveCount();
   }
 });
 
