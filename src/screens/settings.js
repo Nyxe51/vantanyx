@@ -34,6 +34,15 @@ export function renderSettings(state, sync) {
         <div><b>Règles</b><div class="mu">${activeRules(state.rules).length} active${activeRules(state.rules).length > 1 ? 's' : ''} sur ${state.rules.length}</div></div>
         <span class="mu">›</span>
       </div>
+      ${state.rules
+        .filter((r) => r.type === 'pair')
+        .map(
+          (r) => `<div class="glass card row link" data-act="routine" data-rule="${esc(r.id)}">
+        <div><b>Fiche ${esc(r.name)}</b><div class="mu">Étapes du ${esc((r.labels[0] || '').toLowerCase())} et du ${esc((r.labels[1] || '').toLowerCase())}</div></div>
+        <span class="mu">›</span>
+      </div>`,
+        )
+        .join('')}
       <div class="glass card row link" data-act="sub" data-arg="fond">
         <div><b>Fond de l’accueil</b><div class="mu">${state.ui.bg ? 'Photo personnalisée' : 'Image par défaut'}</div></div>
         <span class="mu">›</span>

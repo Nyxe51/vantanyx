@@ -7,8 +7,10 @@ export function ruleProgress(rule, value) {
     case 'gauge':
       return Math.min((value || 0) / rule.goal, 1);
     case 'pair': {
+      // chaque passage vaut 0 à 1 (fraction des étapes de la fiche faites ; 0 ou 1 sans fiche)
       const v = value || [0, 0];
-      return ((v[0] ? 1 : 0) + (v[1] ? 1 : 0)) / 2;
+      const f = (x) => Math.min(1, Math.max(0, Number(x) || 0));
+      return (f(v[0]) + f(v[1])) / 2;
     }
     default:
       return value ? 1 : 0;

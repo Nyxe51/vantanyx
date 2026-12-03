@@ -22,11 +22,20 @@ export function createSync({ db, fs, storage = globalThis.localStorage, ask = (m
   // Envoi des changements. On n'attend pas la réponse du serveur : hors ligne, Firestore garde l'envoi en attente.
   function backend(uid) {
     const r = refs(uid);
+    // Firestore peut refuser des données tout de suite (exception) : on la transforme en envoi refusé (bandeau d'erreur),
+    // pour que l'écran se mette quand même à jour.
+    const safe = (fn) => {
+      try {
+        return fn();
+      } catch (e) {
+        return Promise.reject(e);
+      }
+    };
     // Chaque envoi est suivi (voir syncstatus.js) : la promesse rendue vaut true (réussi) ou false (refusé).
     return {
-      pushMain: (data) => track(setDoc(r.main, data, { merge: true })),
-      pushDay: (key, day) => track(setDoc(r.day(key), day)),
-      pushBg: (src) => track(src ? setDoc(r.bg, { src }) : deleteDoc(r.bg)),
+      pushMain: (data) => track(safe(() => setDoc(r.main, data, { merge: true }))),
+      pushDay: (key, day) => track(safe(() => setDoc(r.day(key), day))),
+      pushBg: (src) => track(safe(() => (src ? setDoc(r.bg, { src }) : deleteDoc(r.bg)))),
     };
   }
 

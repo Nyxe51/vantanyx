@@ -1,6 +1,7 @@
 // Sauvegarde : fabrique le fichier d'export et vérifie un fichier avant de l'importer.
 // Rien n'est importé sans passer par parseExport : on ne fait jamais confiance à un fichier.
 import { SCHEMA_VERSION, migrateData } from '../schema.js';
+import { normalizeRoutine } from './routine.js';
 
 const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
 const RULE_TYPES = ['check', 'gauge', 'pair'];
@@ -52,6 +53,19 @@ function cleanRule(r) {
   if (r.type === 'pair') {
     if (!Array.isArray(r.labels) || r.labels.length !== 2 || !r.labels.every((l) => typeof l === 'string')) return null;
     out.labels = r.labels.map((l) => l.slice(0, 20));
+    // fiche routine : deux listes d'étapes { id, t } (matin, soir) ; l'ancienne forme (listes de textes) est convertie
+    if (r.routine && typeof r.routine === 'object') {
+      const rr = normalizeRoutine({ routine: r.routine }).routine || {};
+      const lists = {};
+      for (const k of ['0', '1']) {
+        const seen = new Set();
+        lists[k] = (Array.isArray(rr[k]) ? rr[k] : [])
+          .filter((x) => x && typeof x.id === 'string' && x.id && x.id.length <= 40 && typeof x.t === 'string' && x.t.trim() && !seen.has(x.id) && seen.add(x.id))
+          .slice(0, 20)
+          .map((x) => ({ id: x.id, t: x.t.trim().slice(0, 80) }));
+      }
+      out.routine = lists;
+    }
   }
   return out;
 }
@@ -72,6 +86,17 @@ function cleanDay(d) {
     const n = {};
     for (const [k, val] of Object.entries(d.n)) if (k.length <= 40 && isNum(val) && val >= 0 && val <= 100000) n[k] = val;
     if (Object.keys(n).length) out.n = n;
+  }
+  // r : étapes de fiche cochées ce jour-là { <idRègle>: { '0': [ids], '1': [ids] } }
+  if (d.r && typeof d.r === 'object' && !Array.isArray(d.r)) {
+    const r = {};
+    for (const [rid, m] of Object.entries(d.r)) {
+      if (rid.length > 40 || !m || typeof m !== 'object' || Array.isArray(m)) continue;
+      const o = {};
+      for (const k of ['0', '1']) if (Array.isArray(m[k])) o[k] = m[k].filter((x) => typeof x === 'string' && x.length <= 40).slice(0, 20);
+      if (Object.keys(o).length) r[rid] = o;
+    }
+    if (Object.keys(r).length) out.r = r;
   }
   return out;
 }

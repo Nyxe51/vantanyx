@@ -6,6 +6,7 @@ import { badgeUrl } from '../ui/badges.js';
 import { isTest } from '../env.js';
 import { syncMessage } from '../syncstatus.js';
 import { fmtCount, fmtProgress } from '../logic/counts.js';
+import { getRoutine } from '../logic/routine.js';
 
 const fmtL = (cl) => String(cl / 100).replace('.', ',');
 
@@ -39,15 +40,23 @@ function renderRule(rule, value, pop, rec) {
   }
 
   if (rule.type === 'pair') {
-    const v = value || [0, 0];
+    // Chaque passage : avec une fiche (étapes), toucher ouvre la to-do et le remplissage suit les étapes cochées ;
+    // sans fiche, appui long de 2 s comme une règle ordinaire.
+    const v = Array.isArray(value) ? value : [0, 0];
+    const lists = getRoutine(rule);
     const pills = rule.labels
-      .map(
-        (label, j) => `<div class="pill${v[j] ? ' done' : ''}${popCls(`${rule.id}.${j}`)}" data-hold="${rule.id}" data-j="${j}" data-done="${v[j] ? 1 : 0}" style="--f:${v[j] ? 1 : 0}">
-          ${icons[j ? 'moon' : 'sun']}<span>${esc(label)}</span>${v[j] ? icons.ok : ''}</div>`,
-      )
+      .map((label, j) => {
+        const fj = Math.min(1, Math.max(0, Number(v[j]) || 0));
+        const doneJ = fj === 1;
+        const attrs = lists[j].length
+          ? `data-act="todo" data-rule="${esc(rule.id)}" data-j="${j}" role="button" tabindex="0"`
+          : `data-hold="${rule.id}" data-j="${j}" data-done="${doneJ ? 1 : 0}"`;
+        return `<div class="pill${doneJ ? ' done' : ''}${popCls(`${rule.id}.${j}`)}" ${attrs} style="--f:${fj}">
+          ${icons[j ? 'moon' : 'sun']}<span>${esc(label)}</span>${doneJ ? icons.ok : ''}</div>`;
+      })
       .join('');
     return `<div class="rule glass nf"><div class="t">
-      <div class="row"><b>${esc(rule.name)}</b><span class="mu num">${(v[0] ? 1 : 0) + (v[1] ? 1 : 0)} / 2</span></div>
+      <div class="row"><b>${esc(rule.name)}</b></div>
       <div class="two">${pills}</div></div></div>`;
   }
 

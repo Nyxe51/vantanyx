@@ -28,6 +28,7 @@ import { renderSoon, renderSubScreen } from './screens/soon.js';
 import { renderSettings } from './screens/settings.js';
 import { renderCount, setCounting, getCounting } from './screens/count.js';
 import { MAX_COUNT } from './logic/counts.js';
+import { renderRoutine, renderTodo, setRoutine, getRoutineId, toggleAdding, setTodo, getTodo, setPendingFocus, takePendingFocus } from './screens/routine.js';
 import { renderRulesEditor, renderRuleForm, setEditing, getEditing } from './screens/rules.js';
 import { isActive } from './logic/rules.js';
 import { renderRanks, renderColors } from './screens/ranks.js';
@@ -57,10 +58,15 @@ function subHtml(name, state, d) {
   if (name === 'regles') return renderRulesEditor(state);
   if (name === 'regle') return renderRuleForm(state);
   if (name === 'saisie') return renderCount(state, d);
+  if (name === 'routine') return renderRoutine(state);
+  if (name === 'todo') return renderTodo(state);
   return renderSubScreen(name);
 }
 
+let quietRender = false; // vrai pendant l'enregistrement d'une étape tapée : l'écran n'est pas redessiné (sinon le champ suivant perdrait le curseur)
+
 function render() {
+  if (quietRender) return;
   if (firebaseEnabled && !ready) return; // tant que le compte n'est pas chargé, l'écran de chargement reste affiché
   const state = getState();
   const route = parse();
@@ -94,9 +100,18 @@ function render() {
   // Le formulaire d'une règle n'est pas réaffiché pendant la saisie (une synchro ne doit pas effacer ce qu'on tape).
   // (seulement si le sous-écran est déjà ouvert : sinon un formulaire resté en mémoire empêcherait de le rouvrir)
   const subOpen = document.getElementById('sub').classList.contains('open');
-  const typing = subOpen && ((route.sub === 'regle' && document.getElementById('rf-name')) || (route.sub === 'saisie' && document.getElementById('cn-val')));
+  const ae = document.activeElement;
+  const typing =
+    subOpen &&
+    ((route.sub === 'regle' && document.getElementById('rf-name')) ||
+      (route.sub === 'saisie' && document.getElementById('cn-val')) ||
+      (route.sub === 'routine' && ae && ae.matches && ae.matches('#sub input')));
   if (!typing) {
     setSub(route.sub ? subHtml(route.sub, state, d) : null);
+    if (route.sub === 'routine') {
+      const j = takePendingFocus();
+      if (j !== null) setTimeout(() => { const i = document.getElementById(`rt-add-${j}`); if (i) i.focus(); }, 30);
+    }
     if (route.sub === 'saisie') setTimeout(() => { const i = document.getElementById('cn-val'); if (i) { i.focus(); i.select(); } }, 50);
   }
   shownDay = d.today;
@@ -223,6 +238,35 @@ document.addEventListener('click', (e) => {
       closeSub();
       showToast('Chiffre effacé, règle non validée.');
       break;
+    case 'routine':
+      setRoutine(rule);
+      openSub('routine');
+      break;
+    case 'todo':
+      setTodo(rule, Number(el.dataset.j));
+      openSub('todo');
+      break;
+    case 'rt-plus': {
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      const j = Number(el.dataset.j);
+      if (toggleAdding(j)) setPendingFocus(j);
+      render();
+      break;
+    }
+    case 'rt-up':
+    case 'rt-down':
+    case 'rt-del': {
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      const j = Number(el.dataset.j);
+      const i = Number(el.dataset.i);
+      const id = getRoutineId();
+      const res = act === 'rt-del' ? actions.removeRoutineStep(id, j, i) : actions.moveRoutineStep(id, j, i, act === 'rt-up' ? -1 : 1);
+      if (res.error) showToast(res.error);
+      break;
+    }
+    case 'rt-add':
+      addRoutineStepFrom(Number(el.dataset.j));
+      break;
     case 'ex-on':
       if (window.confirm('Mettre cette journée de côté ?\n\nElle sera hors du % du mois et ne rapportera aucun XP. Tu pourras la remettre quand tu veux.')) actions.setExceptional(true);
       break;
@@ -259,6 +303,49 @@ function saveCount() {
   }
 }
 
+// Fiche routine : ajoute l'étape tapée dans le champ « Ajouter » du passage j.
+function addRoutineStepFrom(j) {
+  const input = document.getElementById(`rt-add-${j}`);
+  if (!input) return;
+  if (!input.value.trim()) {
+    input.focus();
+    return;
+  }
+  const text = input.value;
+  input.blur();
+  setPendingFocus(j);
+  const res = actions.addRoutineStep(getRoutineId(), j, text);
+  if (res.error) {
+    setPendingFocus(null);
+    showToast(res.error);
+  }
+}
+
+// Une étape modifiée à la main s'enregistre quand on quitte le champ (sans redessiner l'écran).
+document.addEventListener('change', (e) => {
+  const inp = e.target.closest && e.target.closest('[data-rt="edit"]');
+  if (!inp) return;
+  quietRender = true;
+  const res = actions.editRoutineStep(getRoutineId(), Number(inp.dataset.j), Number(inp.dataset.i), inp.value);
+  quietRender = false;
+  if (res.error) {
+    showToast(res.error);
+    render(); // remet l'ancien texte
+  }
+});
+
+// Touche Entrée : dans « Ajouter » elle ajoute l'étape ; dans une étape elle valide la modification.
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || !e.target || !e.target.dataset) return;
+  if (e.target.dataset.rt === 'add') {
+    e.preventDefault();
+    addRoutineStepFrom(Number(e.target.dataset.j));
+  } else if (e.target.dataset.rt === 'edit') {
+    e.preventDefault();
+    e.target.blur();
+  }
+});
+
 // Touche Entrée dans le champ du chiffre : enregistre.
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && e.target && e.target.id === 'cn-val') {
@@ -285,6 +372,16 @@ bindBackgroundEditor(document.getElementById('sub'));
 
 // Appui long sur une règle.
 initHold(main, (id, j, wasDone) => actions.setCheck(id, j, !wasDone));
+// To-do d'une fiche (skincare) : même appui long de 2 s, étape par étape.
+initHold(document.getElementById('sub'), (stepId, j, wasDone) => {
+  const t = getTodo();
+  const res = actions.toggleRoutineStep(t.ruleId, j, stepId, !wasDone);
+  if (res.error) showToast(res.error);
+  else if (res.fraction === 1) {
+    const rule = getState().rules.find((r) => r.id === t.ruleId);
+    showToast(`${rule ? rule.labels[j] : 'Routine'} terminé !`);
+  }
+});
 
 subscribe(render);
 onChange(render);

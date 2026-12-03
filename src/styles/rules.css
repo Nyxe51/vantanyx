@@ -140,3 +140,100 @@
   color: #ff8a8a;
   border-color: rgba(255, 138, 138, 0.35);
 }
+
+/* Fiche routine (skincare) */
+.rt {
+  margin-bottom: 12px;
+}
+
+.rt-h svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vertical-align: -3px;
+  margin-right: 6px;
+}
+
+.rt-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.rt-in {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--bd);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--tx);
+  font: 600 16px Manrope, system-ui, sans-serif;
+}
+
+.rt-in::placeholder {
+  color: var(--mu);
+}
+
+.rt-b {
+  flex: none;
+  width: 36px;
+  height: 40px;
+  border-radius: 12px;
+  border: 1px solid var(--bd);
+  background: var(--gl);
+  color: var(--tx);
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.rt-b:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.rt-b.del {
+  color: #ff8a8a;
+}
+
+.rt-add {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.rt-empty {
+  margin-top: 8px;
+}
+
+.rt-plus {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--bd);
+  background: var(--gl);
+  color: var(--tx);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform 0.15s, background 0.2s;
+}
+
+.rt-plus:active {
+  transform: scale(0.9);
+}
+
+.rt-plus.on {
+  background: #fff;
+  color: #000;
+}
+
+.rt-plus:disabled {
+  opacity: 0.3;
+  cursor: default;
+}

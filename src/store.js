@@ -3,6 +3,7 @@
 //  - Mode compte (Firebase)   : les données viennent de Firestore ; chaque changement y est renvoyé (voir sync.js).
 import defaultRules from './data/default-rules.json';
 import { dayPercent, activeRules } from './logic/rules.js';
+import { addStep, editStep, moveStep, removeStep, getRoutine, checkedIds, stepFraction, normalizeRoutine } from './logic/routine.js';
 import { addRule as addRuleTo, updateRule, setActive, removeRule } from './logic/ruleedit.js';
 import { todayKey } from './logic/dates.js';
 import { isTest } from './env.js';
@@ -138,6 +139,46 @@ function rulesChanged() {
   return { main: true };
 }
 
+// Recalcule, pour AUJOURD'HUI, l'avancement de chaque passage d'une règle « matin et soir » d'après les étapes cochées.
+// Un passage sans étape garde son fonctionnement d'avant (0 ou 1, appui long).
+function recomputeRoutine(day, rule) {
+  const lists = getRoutine(rule);
+  const prev = Array.isArray(day.v[rule.id]) ? day.v[rule.id] : [0, 0];
+  const v = [prev[0], prev[1]];
+  day.r = day.r || {};
+  const mine = (day.r[rule.id] = day.r[rule.id] || {});
+  for (const j of [0, 1]) {
+    if (lists[j].length) {
+      const ids = checkedIds(day, rule.id, j).filter((id) => lists[j].some((s) => s.id === id));
+      mine[j] = ids;
+      v[j] = stepFraction(lists[j], ids);
+    } else {
+      delete mine[j];
+      v[j] = v[j] >= 1 ? 1 : 0;
+    }
+  }
+  if (!Object.keys(mine).length) delete day.r[rule.id];
+  if (!Object.keys(day.r).length) delete day.r;
+  day.v[rule.id] = v;
+}
+
+function routineOp(id, fn) {
+  const rule = state.rules.find((r) => r.id === id);
+  if (!rule) return { error: 'Règle introuvable.' };
+  const res = fn(rule);
+  if (res.error) return res;
+  state.rules = state.rules.map((r) => (r.id === id ? res.rule : r));
+  const what = { main: true };
+  const key = todayKey();
+  if (state.days[key]) {
+    recomputeRoutine(state.days[key], res.rule);
+    refreshPct(state.days[key]);
+    what.day = key;
+  }
+  commit(what);
+  return { ok: true };
+}
+
 export const actions = {
   // Règle « à cocher » (j = null) ou case d'une paire (j = 0 matin, 1 soir).
   setCheck(id, j, value) {
@@ -248,6 +289,29 @@ export const actions = {
     commit({ day: key });
   },
 
+  // Fiche routine d'une règle « matin et soir » (skincare).
+  addRoutineStep: (id, j, text) => routineOp(id, (r) => addStep(r, j, text)),
+  editRoutineStep: (id, j, i, text) => routineOp(id, (r) => editStep(r, j, i, text)),
+  moveRoutineStep: (id, j, i, dir) => routineOp(id, (r) => moveStep(r, j, i, dir)),
+  removeRoutineStep: (id, j, i) => routineOp(id, (r) => removeStep(r, j, i)),
+
+  // Coche (ou décoche) une étape de la fiche d'un passage (j = 0 matin, 1 soir) pour aujourd'hui.
+  toggleRoutineStep(id, j, stepId, value) {
+    const rule = state.rules.find((r) => r.id === id);
+    if (!rule || rule.type !== 'pair' || !getRoutine(rule)[j] || !getRoutine(rule)[j].some((s) => s.id === stepId)) return { error: 'Étape introuvable.' };
+    const [key, day] = todayDay();
+    day.r = day.r || {};
+    day.r[id] = day.r[id] || {};
+    const ids = new Set(checkedIds(day, id, j));
+    if (value) ids.add(stepId);
+    else ids.delete(stepId);
+    day.r[id][j] = [...ids];
+    recomputeRoutine(day, rule);
+    refreshPct(day);
+    commit({ day: key });
+    return { ok: true, fraction: day.v[id][j] };
+  },
+
   // Supprime une règle créée : elle disparaît de la liste et de ses jours passés (les % passés ne changent pas).
   deleteRule(id) {
     const r = removeRule(state.rules, id);
@@ -300,6 +364,7 @@ export const actions = {
         const { steps, max, ...rest } = r; // ancienne jauge à boutons rapides → chiffre exact
         r = { ...rest, entry: 'exact' };
       }
+      if (Array.isArray(r.routine)) r = normalizeRoutine(r); // fiche enregistrée sous l'ancienne forme
       if (r !== x) changed = true;
       return r;
     });
