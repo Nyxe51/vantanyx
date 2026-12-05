@@ -15,7 +15,7 @@ export function buildExport(state, now = new Date()) {
     data: {
       profile: { pseudo: state.profile.pseudo },
       rules: state.rules,
-      ui: { bgFit: state.ui.bgFit ?? null, colorIndex: state.ui.colorIndex || 0 },
+      ui: { bgFit: state.ui.bgFit ?? null, colorIndex: state.ui.colorIndex || 0, dayStart: state.ui.dayStart === 4 ? 4 : 0 },
       days: state.days,
       bg: state.ui.bg || null,
     },
@@ -162,5 +162,6 @@ export function parseExport(text) {
     bg = d.bg;
   }
 
-  return { ok: true, data: { rules, days, ui: { colorIndex, bgFit }, bg }, dayCount: entries.length, ruleCount: rules.length };
+  const dayStart = ui.dayStart === 4 ? 4 : ui.dayStart === 0 ? 0 : undefined; // absent d'une ancienne sauvegarde : on garde le réglage actuel
+  return { ok: true, data: { rules, days, ui: { colorIndex, bgFit, ...(dayStart !== undefined ? { dayStart } : {}) }, bg }, dayCount: entries.length, ruleCount: rules.length };
 }

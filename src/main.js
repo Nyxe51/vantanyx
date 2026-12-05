@@ -267,6 +267,10 @@ document.addEventListener('click', (e) => {
     case 'rt-add':
       addRoutineStepFrom(Number(el.dataset.j));
       break;
+    case 'daystart':
+      actions.setDayStart(Number(arg));
+      showToast(Number(arg) === 4 ? 'La journée change à 4 h.' : 'La journée change à minuit.');
+      break;
     case 'ex-on':
       if (window.confirm('Mettre cette journée de côté ?\n\nElle sera hors du % du mois et ne rapportera aucun XP. Tu pourras la remettre quand tu veux.')) actions.setExceptional(true);
       break;

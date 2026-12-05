@@ -43,6 +43,14 @@ export function renderSettings(state, sync) {
       </div>`,
         )
         .join('')}
+      <div class="glass card">
+        <b>Début de la journée</b>
+        <div class="mu" style="margin:4px 0 10px">À quelle heure ta journée change. À 4 h, ce que tu coches entre minuit et 4 h compte encore pour la veille (pratique si tu te couches tard). S’applique tout de suite.</div>
+        <div class="seg" style="margin-bottom:0">
+          <button class="${state.ui.dayStart === 4 ? '' : 'on'}" data-act="daystart" data-arg="0">Minuit</button>
+          <button class="${state.ui.dayStart === 4 ? 'on' : ''}" data-act="daystart" data-arg="4">4 h du matin</button>
+        </div>
+      </div>
       <div class="glass card row link" data-act="sub" data-arg="fond">
         <div><b>Fond de l’accueil</b><div class="mu">${state.ui.bg ? 'Photo personnalisée' : 'Image par défaut'}</div></div>
         <span class="mu">›</span>

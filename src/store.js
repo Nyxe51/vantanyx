@@ -5,7 +5,7 @@ import defaultRules from './data/default-rules.json';
 import { dayPercent, activeRules } from './logic/rules.js';
 import { addStep, editStep, moveStep, removeStep, getRoutine, checkedIds, stepFraction, normalizeRoutine } from './logic/routine.js';
 import { addRule as addRuleTo, updateRule, setActive, removeRule } from './logic/ruleedit.js';
-import { todayKey } from './logic/dates.js';
+import { todayKey, setDayStart } from './logic/dates.js';
 import { isTest } from './env.js';
 import { SCHEMA_VERSION } from './schema.js';
 
@@ -16,7 +16,7 @@ export const fresh = () => ({
   profile: { pseudo: 'Nyxe' },
   rules: JSON.parse(JSON.stringify(defaultRules)),
   days: {}, // { 'AAAA-MM-JJ': { v: { <idRègle>: valeur }, pct: 0-100, ex: false } }
-  ui: { bg: null, bgFit: null, colorIndex: 0 }, // bgFit : cadrage du fond { x, y, z } (voir logic/bgfit.js)
+  ui: { bg: null, bgFit: null, colorIndex: 0, dayStart: 0 }, // dayStart : 0 (minuit) ou 4 (4 h du matin) ; bgFit : cadrage du fond { x, y, z } (voir logic/bgfit.js)
 });
 
 // Données enregistrées avant l'arrivée des comptes (sert aussi à les importer dans un compte).
@@ -47,7 +47,11 @@ export function subscribe(fn) {
   return () => listeners.delete(fn);
 }
 
-const notify = () => listeners.forEach((fn) => fn(state));
+const notify = () => {
+  setDayStart(state.ui && state.ui.dayStart); // le jour change à minuit ou à 4 h selon le réglage
+  listeners.forEach((fn) => fn(state));
+};
+setDayStart(state.ui && state.ui.dayStart);
 
 function saveLocal() {
   try {
@@ -77,7 +81,7 @@ function mainPayload() {
     schemaVersion: SCHEMA_VERSION,
     profile: state.profile,
     rules: state.rules,
-    ui: { bgFit: state.ui.bgFit ?? null, colorIndex: state.ui.colorIndex || 0 },
+    ui: { bgFit: state.ui.bgFit ?? null, colorIndex: state.ui.colorIndex || 0, dayStart: state.ui.dayStart === 4 ? 4 : 0 },
   };
 }
 
@@ -85,6 +89,7 @@ function mainPayload() {
 export function startRemote(be, account) {
   backend = be;
   state = { ...fresh(), account };
+  setDayStart(0);
 }
 
 export function stopRemote() {
@@ -97,7 +102,7 @@ export function stopRemote() {
 export function applyMain(data) {
   if (data.profile) state.profile = data.profile;
   if (Array.isArray(data.rules) && data.rules.length) state.rules = data.rules;
-  state.ui = { ...state.ui, bgFit: (data.ui && data.ui.bgFit) || null, colorIndex: (data.ui && data.ui.colorIndex) || 0 };
+  state.ui = { ...state.ui, bgFit: (data.ui && data.ui.bgFit) || null, colorIndex: (data.ui && data.ui.colorIndex) || 0, dayStart: data.ui && data.ui.dayStart === 4 ? 4 : 0 };
   notify();
 }
 
@@ -205,6 +210,12 @@ export const actions = {
     commit({ day: key });
   },
 
+  // Heure de changement de jour : 0 (minuit) ou 4 (4 h du matin). S'applique tout de suite.
+  setDayStart(h) {
+    state.ui.dayStart = h === 4 ? 4 : 0;
+    commit({ main: true });
+  },
+
   setBackground(dataUrl, fit) {
     state.ui.bg = dataUrl;
     state.ui.bgFit = fit || null;
@@ -229,7 +240,7 @@ export const actions = {
   // les règles, la couleur, le cadrage et (s'il y en a un) le fond sont remplacés. Le pseudo ne change pas.
   importData(d) {
     state.rules = d.rules;
-    state.ui = { ...state.ui, colorIndex: d.ui.colorIndex, bgFit: d.ui.bgFit };
+    state.ui = { ...state.ui, colorIndex: d.ui.colorIndex, bgFit: d.ui.bgFit, dayStart: d.ui.dayStart ?? state.ui.dayStart };
     if (d.bg) state.ui.bg = d.bg;
     Object.assign(state.days, d.days);
     commit({ main: true, bg: !!d.bg, days: Object.keys(d.days) });
