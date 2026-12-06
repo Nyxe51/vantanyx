@@ -6,6 +6,7 @@ import './styles/home.css';
 import './styles/ranks.css';
 import './styles/gate.css';
 import './styles/rules.css';
+import './styles/projects.css';
 
 import { getState, subscribe, actions, transient, startRemote, stopRemote } from './store.js';
 import { firebaseEnabled, db, projectId } from './firebase.js';
@@ -28,6 +29,8 @@ import { renderSoon, renderSubScreen } from './screens/soon.js';
 import { renderSettings } from './screens/settings.js';
 import { renderCount, setCounting, getCounting } from './screens/count.js';
 import { MAX_COUNT } from './logic/counts.js';
+import { renderProjects, renderProjectForm, renderProjectList, view as pview, setEditingProject, getEditingProject, setProjectFocus, takeProjectFocus } from './screens/projects.js';
+import { STATUSES as PJ_STATUSES } from './logic/projects.js';
 import { renderRoutine, renderTodo, setRoutine, getRoutineId, toggleAdding, setTodo, getTodo, setPendingFocus, takePendingFocus } from './screens/routine.js';
 import { renderRulesEditor, renderRuleForm, setEditing, getEditing } from './screens/rules.js';
 import { isActive } from './logic/rules.js';
@@ -60,6 +63,7 @@ function subHtml(name, state, d) {
   if (name === 'saisie') return renderCount(state, d);
   if (name === 'routine') return renderRoutine(state);
   if (name === 'todo') return renderTodo(state);
+  if (name === 'projet') return renderProjectForm(state, Date.now());
   return renderSubScreen(name);
 }
 
@@ -67,6 +71,8 @@ let quietRender = false; // vrai pendant l'enregistrement d'une étape tapée : 
 
 function render() {
   if (quietRender) return;
+  const ae = document.activeElement;
+  const ae0 = ae;
   if (firebaseEnabled && !ready) return; // tant que le compte n'est pas chargé, l'écran de chargement reste affiché
   const state = getState();
   const route = parse();
@@ -94,20 +100,29 @@ function render() {
 
   view.pop = transient.pop;
   transient.pop = '';
-  main.innerHTML = route.tab === 'accueil' ? renderHome(state, d, view, getSyncStatus()) : renderSoon(route.tab);
+  // La saisie rapide d'un projet n'est pas redessinée pendant qu'on y tape (une synchro ne doit pas effacer le texte).
+  const keepMain = route.tab === 'projets' && !route.sub && ae0 && ae0.id && (ae0.id === 'p-capture' || ae0.id === 'p-q');
+  if (!keepMain) {
+    main.innerHTML =
+      route.tab === 'accueil' ? renderHome(state, d, view, getSyncStatus()) : route.tab === 'projets' ? renderProjects(state, Date.now()) : renderSoon(route.tab);
+  }
 
   renderNav(route.tab);
   // Le formulaire d'une règle n'est pas réaffiché pendant la saisie (une synchro ne doit pas effacer ce qu'on tape).
   // (seulement si le sous-écran est déjà ouvert : sinon un formulaire resté en mémoire empêcherait de le rouvrir)
   const subOpen = document.getElementById('sub').classList.contains('open');
-  const ae = document.activeElement;
   const typing =
     subOpen &&
     ((route.sub === 'regle' && document.getElementById('rf-name')) ||
       (route.sub === 'saisie' && document.getElementById('cn-val')) ||
-      (route.sub === 'routine' && ae && ae.matches && ae.matches('#sub input')));
+      (route.sub === 'routine' && ae && ae.matches && ae.matches('#sub input')) ||
+      (route.sub === 'projet' && ae && ae.matches && ae.matches('#sub input, #sub textarea')));
   if (!typing) {
     setSub(route.sub ? subHtml(route.sub, state, d) : null);
+    if (route.sub === 'projet') {
+      const f = takeProjectFocus() || (getEditingProject() ? null : 'name');
+      if (f) setTimeout(() => { const i = document.getElementById(`pf-${f}`); if (i) i.focus(); }, 60);
+    }
     if (route.sub === 'routine') {
       const j = takePendingFocus();
       if (j !== null) setTimeout(() => { const i = document.getElementById(`rt-add-${j}`); if (i) i.focus(); }, 30);
@@ -135,6 +150,7 @@ document.addEventListener('click', (e) => {
       openSub(arg);
       break;
     case 'back':
+      flushProjectSave();
       closeSub();
       break;
     case 'gauge':
@@ -271,6 +287,93 @@ document.addEventListener('click', (e) => {
       actions.setDayStart(Number(arg));
       showToast(Number(arg) === 4 ? 'La journée change à 4 h.' : 'La journée change à minuit.');
       break;
+    // ----- Projets -----
+    case 'p-filter':
+      pview.filter = arg;
+      render();
+      break;
+    case 'p-cat':
+      pview.cat = arg;
+      render();
+      break;
+    case 'p-open':
+      setEditingProject(el.dataset.id);
+      openSub('projet');
+      break;
+    case 'p-new':
+      setEditingProject(null);
+      openSub('projet');
+      break;
+    case 'p-pin':
+    case 'pf-pin': {
+      if (act === 'pf-pin') {
+        flushProjectSave();
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      }
+      const id = act === 'pf-pin' ? getEditingProject() : el.dataset.id;
+      const res = actions.togglePin(id);
+      if (res.error) showToast(res.error);
+      break;
+    }
+    case 'p-next-done': {
+      const id = el.dataset.id;
+      actions.completeNext(id);
+      showToast('Prochaine action faite ✓ Quelle est la suivante ?');
+      setEditingProject(id);
+      setProjectFocus('next');
+      openSub('projet');
+      break;
+    }
+    case 'p-capture':
+      captureProject();
+      break;
+    case 'pf-create':
+      createProjectFromForm();
+      break;
+    case 'pf-step': {
+      const r = document.getElementById('pf-pct');
+      if (!r) break;
+      r.value = Math.min(100, Math.max(0, Number(r.value) + Number(arg)));
+      r.dispatchEvent(new Event('input', { bubbles: true }));
+      break;
+    }
+    case 'pf-next-done': {
+      const inp = document.getElementById('pf-next');
+      if (!inp) break;
+      inp.value = '';
+      el.hidden = true;
+      queueProjectSave(getEditingProject(), 'next', '');
+      flushProjectSave();
+      inp.focus();
+      showToast('Prochaine action faite ✓');
+      break;
+    }
+    case 'pf-archive':
+    case 'pf-restore': {
+      flushProjectSave();
+      const res = actions.archiveProject(getEditingProject(), act === 'pf-archive');
+      if (res.error) showToast(res.error);
+      else {
+        closeSub();
+        showToast(act === 'pf-archive' ? 'Projet archivé.' : 'Projet restauré.');
+      }
+      break;
+    }
+    case 'pf-delete': {
+      const p = getState().projects[getEditingProject()];
+      if (!p) break;
+      if (!window.confirm(`Supprimer « ${p.name} » définitivement ?\n\nImpossible à annuler. Pour le mettre de côté sans le perdre, utilise « Archiver ».`)) break;
+      clearTimeout(pfTimer);
+      pfPending = null;
+      const res = actions.deleteProject(p.id);
+      if (res.error) showToast(res.error);
+      else {
+        setEditingProject(null);
+        closeSub();
+        showToast('Projet supprimé.');
+      }
+      break;
+    }
     case 'ex-on':
       if (window.confirm('Mettre cette journée de côté ?\n\nElle sera hors du % du mois et ne rapportera aucun XP. Tu pourras la remettre quand tu veux.')) actions.setExceptional(true);
       break;
@@ -307,6 +410,113 @@ function saveCount() {
   }
 }
 
+// ----- Projets : enregistrement automatique des champs de la fiche d'un projet existant -----
+let pfTimer = null;
+let pfPending = null; // { id, patch }
+function queueProjectSave(id, field, value) {
+  if (!id) return;
+  if (!pfPending || pfPending.id !== id) pfPending = { id, patch: {} };
+  pfPending.patch[field] = value;
+  clearTimeout(pfTimer);
+  pfTimer = setTimeout(flushProjectSave, 500);
+}
+function flushProjectSave() {
+  clearTimeout(pfTimer);
+  if (!pfPending) return;
+  const { id, patch } = pfPending;
+  pfPending = null;
+  quietRender = true; // pas de redessin pendant la saisie
+  const res = actions.updateProject(id, patch);
+  quietRender = false;
+  if (res.error) {
+    showToast(res.error);
+    render(); // remet la valeur d'avant
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) flushProjectSave();
+});
+addEventListener('pagehide', flushProjectSave);
+
+// Valeur d'un champ de la fiche projet (les pastilles sont des boutons radio ; une nouvelle catégorie tapée l'emporte).
+function pfValue(field) {
+  if (field === 'cat') {
+    const typed = document.getElementById('pf-newcat').value.trim();
+    if (typed) return typed;
+    const c = document.querySelector('input[name="pf-cat"]:checked');
+    return c ? c.value : '';
+  }
+  if (field === 'status') return (document.querySelector('input[name="pf-status"]:checked') || {}).value;
+  return document.getElementById('pf-' + field).value;
+}
+
+document.addEventListener('input', (e) => {
+  const f = e.target.closest && e.target.closest('[data-pf]');
+  if (f) {
+    const field = f.dataset.pf === 'newcat' ? 'cat' : f.dataset.pf;
+    if (field === 'pct') document.getElementById('pf-pctlabel').textContent = `${f.value} %`;
+    if (field === 'next') {
+      const ok = document.querySelector('[data-act="pf-next-done"]');
+      if (ok) ok.hidden = !f.value.trim();
+    }
+    if (field === 'name' || field === 'next' || field === 'notes' || field === 'pct') queueProjectSave(getEditingProject(), field, f.value);
+    return;
+  }
+  if (e.target.id === 'p-q') {
+    pview.q = e.target.value;
+    document.getElementById('p-list').innerHTML = renderProjectList(getState(), Date.now());
+  }
+});
+
+document.addEventListener('change', (e) => {
+  const f = e.target.closest && e.target.closest('[data-pf]');
+  if (!f || !getEditingProject()) return;
+  const field = f.dataset.pf === 'newcat' ? 'cat' : f.dataset.pf;
+  queueProjectSave(getEditingProject(), field, pfValue(field) ?? f.value);
+  flushProjectSave();
+});
+
+// Ajout rapide d'un projet depuis la liste : il arrive dans le statut du filtre affiché, sinon « À trier ».
+function captureProject() {
+  const input = document.getElementById('p-capture');
+  if (!input) return;
+  const name = input.value;
+  if (!name.trim()) {
+    input.focus();
+    return;
+  }
+  const status = PJ_STATUSES.slice(0, 4).includes(pview.filter) ? pview.filter : 'À trier';
+  input.blur();
+  const res = actions.addProject({ name, status });
+  if (res.error) {
+    showToast(res.error);
+    return;
+  }
+  input.value = '';
+  showToast(`Ajouté dans « ${status} ».`);
+  setTimeout(() => {
+    const i = document.getElementById('p-capture');
+    if (i) i.focus();
+  }, 50);
+}
+
+function createProjectFromForm() {
+  const fields = {
+    name: pfValue('name'),
+    status: pfValue('status') || 'À trier',
+    next: pfValue('next'),
+    pct: pfValue('pct'),
+    notes: pfValue('notes'),
+    cat: pfValue('cat'),
+  };
+  const res = actions.addProject(fields);
+  if (res.error) showToast(res.error);
+  else {
+    closeSub();
+    showToast('Projet créé.');
+  }
+}
+
 // Fiche routine : ajoute l'étape tapée dans le champ « Ajouter » du passage j.
 function addRoutineStepFrom(j) {
   const input = document.getElementById(`rt-add-${j}`);
@@ -340,7 +550,18 @@ document.addEventListener('change', (e) => {
 
 // Touche Entrée : dans « Ajouter » elle ajoute l'étape ; dans une étape elle valide la modification.
 document.addEventListener('keydown', (e) => {
-  if (e.key !== 'Enter' || !e.target || !e.target.dataset) return;
+  if (e.key !== 'Enter' || !e.target) return;
+  if (e.target.id === 'p-capture') {
+    e.preventDefault();
+    captureProject();
+    return;
+  }
+  if (e.target.dataset && (e.target.dataset.pf === 'name' || e.target.dataset.pf === 'next') && getEditingProject()) {
+    e.preventDefault();
+    e.target.blur();
+    return;
+  }
+  if (!e.target.dataset) return;
   if (e.target.dataset.rt === 'add') {
     e.preventDefault();
     addRoutineStepFrom(Number(e.target.dataset.j));
@@ -404,7 +625,7 @@ document.addEventListener('change', async (e) => {
   }
   const s = res.dayCount > 1 ? 's' : '';
   const ok = window.confirm(
-    `Importer ${res.dayCount} jour${s} et ${res.ruleCount} règle${res.ruleCount > 1 ? 's' : ''} ?\n\nLes jours du fichier remplacent ceux de même date. Tes règles, ta couleur et ton fond seront remplacés par ceux du fichier.`,
+    `Importer ${res.dayCount} jour${s}, ${res.ruleCount} règle${res.ruleCount > 1 ? 's' : ''} et ${res.projectCount} projet${res.projectCount > 1 ? 's' : ''} ?\n\nLes jours du fichier remplacent ceux de même date. Tes règles, ta couleur et ton fond seront remplacés par ceux du fichier.`,
   );
   if (!ok) return;
   actions.importData(res.data);

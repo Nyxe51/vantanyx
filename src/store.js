@@ -6,6 +6,7 @@ import { dayPercent, activeRules } from './logic/rules.js';
 import { addStep, editStep, moveStep, removeStep, getRoutine, checkedIds, stepFraction, normalizeRoutine } from './logic/routine.js';
 import { addRule as addRuleTo, updateRule, setActive, removeRule } from './logic/ruleedit.js';
 import { todayKey, setDayStart } from './logic/dates.js';
+import * as PJ from './logic/projects.js';
 import { isTest } from './env.js';
 import { SCHEMA_VERSION } from './schema.js';
 
@@ -16,6 +17,7 @@ export const fresh = () => ({
   profile: { pseudo: 'Nyxe' },
   rules: JSON.parse(JSON.stringify(defaultRules)),
   days: {}, // { 'AAAA-MM-JJ': { v: { <idRègle>: valeur }, pct: 0-100, ex: false } }
+  projects: {}, // { <id>: projet } (voir logic/projects.js)
   ui: { bg: null, bgFit: null, colorIndex: 0, dayStart: 0 }, // dayStart : 0 (minuit) ou 4 (4 h du matin) ; bgFit : cadrage du fond { x, y, z } (voir logic/bgfit.js)
 });
 
@@ -34,6 +36,7 @@ export function readLegacy() {
 }
 
 let state = readLegacy() || fresh();
+if (!state.projects) state.projects = {};
 let backend = null; // null = mode local ; sinon { pushMain, pushDay, pushBg }
 const listeners = new Set();
 
@@ -70,6 +73,9 @@ function commit(what = {}) {
     if (what.day) backend.pushDay(what.day, state.days[what.day]);
     if (what.bg) backend.pushBg(state.ui.bg);
     if (what.days) what.days.forEach((k) => backend.pushDay(k, state.days[k]));
+    if (what.project) backend.pushProject(what.project, state.projects[what.project]);
+    if (what.projectGone) backend.deleteProject(what.projectGone);
+    if (what.projects) what.projects.forEach((k) => backend.pushProject(k, state.projects[k]));
   }
   notify();
 }
@@ -111,6 +117,17 @@ export function applyDays(changes) {
   for (const { id, data } of changes) {
     if (data) state.days[id] = data;
     else delete state.days[id];
+  }
+  notify();
+}
+
+// changes : [{ id, data: {...} | null }] (projets reçus de Firestore)
+export function applyProjects(changes) {
+  for (const { id, data } of changes) {
+    if (data) {
+      const clean = PJ.sanitizeStored({ id, ...data });
+      if (clean) state.projects[id] = clean;
+    } else delete state.projects[id];
   }
   notify();
 }
@@ -210,6 +227,59 @@ export const actions = {
     commit({ day: key });
   },
 
+  // ----- Projets (aucun XP, aucun lien avec les règles) -----
+  addProject(fields) {
+    const r = PJ.createProject(state.projects, fields, Date.now());
+    if (r.error) return r;
+    state.projects[r.project.id] = r.project;
+    commit({ project: r.project.id });
+    return { ok: true, id: r.project.id };
+  },
+
+  updateProject(id, patch) {
+    const p = state.projects[id];
+    if (!p) return { error: 'Projet introuvable.' };
+    const r = PJ.patchProject(p, patch, Date.now());
+    if (r.error) return r;
+    state.projects[id] = r.project;
+    commit({ project: id });
+    return { ok: true };
+  },
+
+  togglePin(id) {
+    const p = state.projects[id];
+    if (!p) return { error: 'Projet introuvable.' };
+    const r = PJ.setPin(state.projects, id, !p.pin);
+    if (r.error) return r;
+    state.projects[id] = r.project;
+    commit({ project: id });
+    return { ok: true, pinned: !!r.project.pin };
+  },
+
+  completeNext(id) {
+    const p = state.projects[id];
+    if (!p) return { error: 'Projet introuvable.' };
+    state.projects[id] = PJ.completeNext(p, Date.now());
+    commit({ project: id });
+    return { ok: true };
+  },
+
+  archiveProject(id, value) {
+    const p = state.projects[id];
+    if (!p) return { error: 'Projet introuvable.' };
+    state.projects[id] = PJ.setArchived(p, value);
+    commit({ project: id });
+    return { ok: true };
+  },
+
+  // Suppression définitive (la sauvegarde exportée avant reste le seul filet).
+  deleteProject(id) {
+    if (!state.projects[id]) return { error: 'Projet introuvable.' };
+    delete state.projects[id];
+    commit({ projectGone: id });
+    return { ok: true };
+  },
+
   // Heure de changement de jour : 0 (minuit) ou 4 (4 h du matin). S'applique tout de suite.
   setDayStart(h) {
     state.ui.dayStart = h === 4 ? 4 : 0;
@@ -243,7 +313,9 @@ export const actions = {
     state.ui = { ...state.ui, colorIndex: d.ui.colorIndex, bgFit: d.ui.bgFit, dayStart: d.ui.dayStart ?? state.ui.dayStart };
     if (d.bg) state.ui.bg = d.bg;
     Object.assign(state.days, d.days);
-    commit({ main: true, bg: !!d.bg, days: Object.keys(d.days) });
+    const pids = Object.keys(d.projects || {});
+    Object.assign(state.projects, d.projects || {});
+    commit({ main: true, bg: !!d.bg, days: Object.keys(d.days), projects: pids });
     actions.migrateRules(); // une sauvegarde d'avant les chiffres exacts est remise à niveau
   },
 
@@ -251,7 +323,7 @@ export const actions = {
   // Résultat : true si tout est passé.
   resyncAll() {
     if (!backend) return Promise.resolve(true);
-    const jobs = [backend.pushMain(mainPayload()), backend.pushBg(state.ui.bg), ...Object.keys(state.days).map((k) => backend.pushDay(k, state.days[k]))];
+    const jobs = [backend.pushMain(mainPayload()), backend.pushBg(state.ui.bg), ...Object.keys(state.days).map((k) => backend.pushDay(k, state.days[k])), ...Object.keys(state.projects).map((k) => backend.pushProject(k, state.projects[k]))];
     notify();
     return Promise.all(jobs).then((r) => r.every(Boolean));
   },

@@ -2,6 +2,7 @@
 // Rien n'est importé sans passer par parseExport : on ne fait jamais confiance à un fichier.
 import { SCHEMA_VERSION, migrateData } from '../schema.js';
 import { normalizeRoutine } from './routine.js';
+import { sanitizeStored, MAX_PROJECTS } from './projects.js';
 
 const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
 const RULE_TYPES = ['check', 'gauge', 'pair'];
@@ -17,6 +18,7 @@ export function buildExport(state, now = new Date()) {
       rules: state.rules,
       ui: { bgFit: state.ui.bgFit ?? null, colorIndex: state.ui.colorIndex || 0, dayStart: state.ui.dayStart === 4 ? 4 : 0 },
       days: state.days,
+      projects: Object.values(state.projects || {}),
       bg: state.ui.bg || null,
     },
   };
@@ -144,6 +146,17 @@ export function parseExport(text) {
     days[key] = c;
   }
 
+  // projets (absents d'une sauvegarde d'avant le gestionnaire de projets : on garde alors ceux qui existent)
+  const projects = {};
+  if (d.projects !== undefined) {
+    if (!Array.isArray(d.projects) || d.projects.length > MAX_PROJECTS) return { ok: false, error: 'Les projets du fichier sont invalides.' };
+    for (const raw of d.projects) {
+      const p = sanitizeStored(raw);
+      if (!p) return { ok: false, error: 'Un des projets du fichier est invalide.' };
+      projects[p.id] = p;
+    }
+  }
+
   const ui = d.ui && typeof d.ui === 'object' ? d.ui : {};
   const colorIndex = Number.isInteger(ui.colorIndex) && ui.colorIndex >= 0 && ui.colorIndex <= 6 ? ui.colorIndex : 0;
   let bgFit = null;
@@ -163,5 +176,5 @@ export function parseExport(text) {
   }
 
   const dayStart = ui.dayStart === 4 ? 4 : ui.dayStart === 0 ? 0 : undefined; // absent d'une ancienne sauvegarde : on garde le réglage actuel
-  return { ok: true, data: { rules, days, ui: { colorIndex, bgFit, ...(dayStart !== undefined ? { dayStart } : {}) }, bg }, dayCount: entries.length, ruleCount: rules.length };
+  return { ok: true, data: { rules, days, projects, ui: { colorIndex, bgFit, ...(dayStart !== undefined ? { dayStart } : {}) }, bg }, dayCount: entries.length, ruleCount: rules.length, projectCount: Object.keys(projects).length };
 }

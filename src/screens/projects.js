@@ -1,0 +1,174 @@
+// Gestionnaire de projets : onglet Projets, fiche d'un projet, bloc « Projets épinglés » de l'accueil.
+import { esc } from '../ui/html.js';
+import * as PJ from '../logic/projects.js';
+
+// État d'affichage (non sauvegardé)
+export const view = { filter: 'all', cat: '', q: '' };
+let editing = null; // id du projet ouvert ; null = nouveau projet
+export const setEditingProject = (id) => {
+  editing = id;
+};
+export const getEditingProject = () => editing;
+let pendingFocus = null;
+export const setProjectFocus = (f) => {
+  pendingFocus = f;
+};
+export const takeProjectFocus = () => {
+  const f = pendingFocus;
+  pendingFocus = null;
+  return f;
+};
+
+const FILTERS = [
+  ['all', 'Tous'],
+  ['Actif', 'Actifs'],
+  ['En pause', 'En pause'],
+  ['Idée', 'Idées'],
+  ['À trier', 'À trier'],
+  ['stale', 'À relancer'],
+  ['archives', 'Archives'],
+];
+const STATUS_CLASS = { Actif: 'sa', 'En pause': 'sp', Idée: 'si', 'À trier': 'st', Terminé: 'sd', Abandonné: 'sx' };
+const dot = (status) => `<i class="pdot ${STATUS_CLASS[status] || ''}"></i>`;
+const ago = (n) => (n <= 0 ? 'aujourd’hui' : n === 1 ? 'hier' : `il y a ${n} jours`);
+
+function row(p, now) {
+  const stale = PJ.isStale(p, now);
+  const open = !PJ.isArchived(p);
+  return `<div class="glass pj${stale ? ' pj-stale' : ''}" data-act="p-open" data-id="${esc(p.id)}">
+    <div class="pj-top">${dot(p.status)}<b class="pj-name">${esc(p.name)}</b>
+      ${open ? `<button class="pj-pin${p.pin ? ' on' : ''}" data-act="p-pin" data-id="${esc(p.id)}" aria-label="${p.pin ? 'Retirer des épinglés' : 'Épingler'}" aria-pressed="${!!p.pin}">★</button>` : ''}</div>
+    <div class="mu pj-meta">${esc(p.status)}${p.cat ? ` · ${esc(p.cat)}` : ''}${p.arch ? ' · archivé' : ''}</div>
+    ${p.next ? `<div class="pj-next">→ ${esc(p.next)}</div>` : open && (p.status === 'Actif' || p.status === 'En pause') ? '<div class="pj-next mu">Pas de prochaine action</div>' : ''}
+    <div class="pj-bar"><div class="bar"><i style="width:${p.pct}%"></i></div><span class="mu num">${p.pct} %</span></div>
+    ${stale ? `<div class="pj-warn">Sans activité depuis ${PJ.daysSince(p, now)} jours</div>` : ''}
+  </div>`;
+}
+
+export function renderProjectList(state, now) {
+  const showPinned = view.filter === 'all' && !view.q && !view.cat;
+  let list = PJ.filterProjects(state.projects, view, now);
+  if (showPinned) list = list.filter((p) => !p.pin);
+  if (list.length) return list.map((p) => row(p, now)).join('');
+  const total = Object.keys(state.projects).length;
+  const msg = !total
+    ? 'Aucun projet pour l’instant. Note ta première idée dans le champ ci-dessus : elle arrive dans « À trier ».'
+    : view.q
+      ? 'Aucun projet ne correspond à ta recherche.'
+      : view.filter === 'stale'
+        ? 'Rien à relancer : tout est à jour. 👌'
+        : view.filter === 'archives'
+          ? 'Aucune archive.'
+          : showPinned && PJ.pinnedList(state.projects).length
+            ? ''
+            : 'Aucun projet ici.';
+  return msg ? `<div class="glass card soon mu">${msg}</div>` : '';
+}
+
+function pinnedBlock(state, now) {
+  const pins = PJ.pinnedList(state.projects);
+  if (!pins.length || view.filter !== 'all' || view.q || view.cat) return '';
+  return `<div class="glass card pinblock">
+    <div class="row"><h3 style="margin:0">À faire maintenant</h3><span class="mu num">${pins.length}/${PJ.PIN_MAX} épinglés</span></div>
+    ${pins
+      .map(
+        (p) => `<div class="pn-row" data-act="p-open" data-id="${esc(p.id)}">
+        <div class="pn-t"><b>${esc(p.name)}</b><div class="pn-next${p.next ? '' : ' mu'}">${p.next ? `→ ${esc(p.next)}` : 'Pas de prochaine action : touche pour en écrire une'}</div>
+          <div class="pj-bar"><div class="bar"><i style="width:${p.pct}%"></i></div><span class="mu num">${p.pct} %</span></div></div>
+        ${p.next ? `<button class="pn-ok" data-act="p-next-done" data-id="${esc(p.id)}" aria-label="Prochaine action faite">✓</button>` : ''}
+      </div>`,
+      )
+      .join('')}
+  </div>`;
+}
+
+export function renderProjects(state, now) {
+  const cs = PJ.counts(state.projects, now);
+  const countOf = (k) => (k === 'all' ? cs.all : k === 'stale' ? cs.stale : k === 'archives' ? cs.archives : cs[k]);
+  const chips = FILTERS.map(([k, l]) => `<button class="pchip${view.filter === k ? ' on' : ''}${countOf(k) ? '' : ' zero'}" data-act="p-filter" data-arg="${k}">${l}${countOf(k) ? ` <span class="num">${countOf(k)}</span>` : ''}</button>`).join('');
+  const usedOnly = PJ.categories(state.projects).filter((c) => Object.values(state.projects).some((p) => p.cat === c));
+  const cats =
+    usedOnly.length > 1
+      ? `<div class="pchips pchips-cat"><button class="pchip${view.cat ? '' : ' on'}" data-act="p-cat" data-arg="">Toutes catégories</button>${usedOnly.map((c) => `<button class="pchip${view.cat === c ? ' on' : ''}" data-act="p-cat" data-arg="${esc(c)}">${esc(c)}</button>`).join('')}</div>`
+      : '';
+  const search = Object.keys(state.projects).length >= 8 ? `<input class="in" id="p-q" type="search" placeholder="Rechercher un projet" value="${esc(view.q)}" autocomplete="off">` : '';
+  return `<div class="top"><h1>Projets</h1><button class="btn" data-act="p-new">+ Projet</button></div>
+    <div class="pad">
+      <div class="pcap"><input class="in" id="p-capture" placeholder="Une idée, un projet… (Entrée)" maxlength="${PJ.LIMITS.name}" enterkeyhint="done" autocomplete="off"><button class="btn" data-act="p-capture" aria-label="Ajouter">+</button></div>
+    </div>
+    <div class="pchips">${chips}</div>
+    ${cats}
+    <div class="pad">
+      ${search}
+      ${pinnedBlock(state, now)}
+      <div id="p-list">${renderProjectList(state, now)}</div>
+    </div>`;
+}
+
+// Bloc de l'accueil : les projets épinglés, en compact.
+export function renderPinnedHome(state) {
+  const pins = PJ.pinnedList(state.projects);
+  if (!pins.length) return '';
+  return `<div class="glass card pinhome">
+    <div class="row"><h3 style="margin:0">Projets épinglés</h3><button class="btn ghost" data-act="tab" data-arg="projets">Tout voir</button></div>
+    ${pins
+      .map(
+        (p) => `<div class="ph-row" data-act="p-open" data-id="${esc(p.id)}">
+        <div class="ph-t"><b>${esc(p.name)}</b><div class="mu">${p.next ? `→ ${esc(p.next)}` : 'Pas de prochaine action'}</div></div>
+        <span class="mu num">${p.pct} %</span></div>`,
+      )
+      .join('')}
+  </div>`;
+}
+
+// ---------- fiche d'un projet (nouveau ou existant) ----------
+export function renderProjectForm(state, now) {
+  const p = editing ? state.projects[editing] : null;
+  if (editing && !p) return `<div class="top"><button class="back" data-act="back">‹ Retour</button></div><div class="pad"><div class="glass card soon"><b>Projet introuvable</b></div></div>`;
+  const status = p ? p.status : PJ.STATUSES.slice(0, 4).includes(view.filter) ? view.filter : 'À trier';
+  const cat = p ? p.cat : '';
+  const cats = PJ.categories(state.projects);
+  const statusChips = PJ.STATUSES.map((s) => `<label class="cat"><input type="radio" name="pf-status" data-pf="status" value="${esc(s)}"${s === status ? ' checked' : ''}><span>${esc(s)}</span></label>`).join('');
+  const catChips = [...cats.map((c) => [c, c]), ['', 'Aucune']].map(([v, l]) => `<label class="cat"><input type="radio" name="pf-cat" data-pf="cat" value="${esc(v)}"${v === cat ? ' checked' : ''}><span>${esc(l)}</span></label>`).join('');
+  const pct = p ? p.pct : 0;
+  const archived = p && PJ.isArchived(p);
+  return `<div class="top"><button class="back" data-act="back">‹ Retour</button></div>
+    <div class="pad">
+      <h2 style="margin-bottom:12px">${p ? 'Projet' : 'Nouveau projet'}</h2>
+      <label class="lbl" for="pf-name">Nom</label>
+      <input class="in" id="pf-name" data-pf="name" maxlength="${PJ.LIMITS.name}" placeholder="Ex. Nyxe Studio" value="${p ? esc(p.name) : ''}" autocomplete="off">
+      <span class="lbl">Statut</span>
+      <div class="cats">${statusChips}</div>
+      <label class="lbl" for="pf-next">Prochaine action (une seule)</label>
+      <div class="pf-next">
+        <input class="in" id="pf-next" data-pf="next" maxlength="${PJ.LIMITS.next}" placeholder="La prochaine petite étape concrète" value="${p ? esc(p.next) : ''}" autocomplete="off">
+        ${p ? `<button class="pn-ok" data-act="pf-next-done" aria-label="Prochaine action faite"${p.next ? '' : ' hidden'}>✓</button>` : ''}
+      </div>
+      <div class="row" style="margin-top:6px"><span class="lbl" style="margin:0 4px">Avancement</span><b class="num" id="pf-pctlabel">${pct} %</b></div>
+      <div class="pf-pct">
+        <button class="rt-b" data-act="pf-step" data-arg="-5" aria-label="Moins 5">−</button>
+        <input type="range" class="range" id="pf-pct" data-pf="pct" min="0" max="100" step="5" value="${pct}" aria-label="Avancement">
+        <button class="rt-b" data-act="pf-step" data-arg="5" aria-label="Plus 5">+</button>
+      </div>
+      <span class="lbl">Catégorie</span>
+      <div class="cats">${catChips}</div>
+      <input class="in" id="pf-newcat" data-pf="newcat" maxlength="${PJ.LIMITS.cat}" placeholder="Ou crée une nouvelle catégorie" autocomplete="off">
+      <label class="lbl" for="pf-notes">Notes</label>
+      <textarea class="in pf-notes" id="pf-notes" data-pf="notes" rows="5" maxlength="${PJ.LIMITS.notes}" placeholder="Objectif, où j’en suis, ce qui bloque…">${p ? esc(p.notes) : ''}</textarea>
+      ${
+        p
+          ? `${
+              archived
+                ? ''
+                : `<div class="glass card row"><div><b>Épingler</b><div class="mu">Sur l’accueil et dans « À faire maintenant » (${PJ.PIN_MAX} maximum)</div></div>
+                   <button class="tgl${p.pin ? ' on' : ''}" role="switch" aria-checked="${!!p.pin}" aria-label="Épingler" data-act="pf-pin"></button></div>`
+            }
+            <div class="mu" style="margin:4px 4px 10px">Dernière modification : ${ago(PJ.daysSince(p, now))}. Les changements s’enregistrent tout seuls.</div>
+            <div class="two">
+              ${archived ? '<button class="pill" data-act="pf-restore">Restaurer</button>' : '<button class="pill" data-act="pf-archive">Archiver</button>'}
+              <button class="pill pf-del" data-act="pf-delete">Supprimer</button>
+            </div>`
+          : '<button class="cta" style="margin-top:12px" data-act="pf-create">Créer le projet</button>'
+      }
+    </div>`;
+}

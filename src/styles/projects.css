@@ -1,0 +1,265 @@
+/* Gestionnaire de projets. */
+.pcap {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+  margin-bottom: 10px;
+}
+
+.pcap .in {
+  margin-bottom: 0;
+  flex: 1;
+}
+
+.pcap .btn {
+  width: 48px;
+  padding: 0;
+  font-size: 20px;
+  border-radius: 14px;
+}
+
+.pchips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 0 16px 12px;
+  scrollbar-width: none;
+}
+
+.pchips::-webkit-scrollbar {
+  display: none;
+}
+
+.pchips-cat {
+  padding-top: 0;
+}
+
+.pchip {
+  flex: none;
+  padding: 8px 14px;
+  border-radius: 99px;
+  border: 1px solid var(--bd);
+  background: var(--gl);
+  color: var(--tx);
+  font: 600 12.5px Manrope, system-ui, sans-serif;
+  cursor: pointer;
+  transition: transform 0.15s, background 0.2s;
+}
+
+.pchip:active {
+  transform: scale(0.95);
+}
+
+.pchip.on {
+  background: #fff;
+  color: #000;
+  border-color: #fff;
+}
+
+.pchip.zero:not(.on) {
+  opacity: 0.55;
+}
+
+.pchip .num {
+  opacity: 0.7;
+  margin-left: 3px;
+}
+
+/* Carte d'un projet */
+.pj {
+  padding: 14px;
+  margin-bottom: 10px;
+  cursor: pointer;
+}
+
+.pj-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pj-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.pj-meta {
+  margin: 3px 0 0 18px;
+}
+
+.pj-next {
+  margin: 8px 0 0 18px;
+  font-weight: 600;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.pj-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 0 18px;
+}
+
+.pj-bar .bar {
+  flex: 1;
+  height: 6px;
+}
+
+.pj-warn {
+  margin: 8px 0 0 18px;
+  color: #ffd27a;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pj-stale {
+  border-color: rgba(255, 210, 122, 0.4);
+}
+
+.pdot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--mu);
+}
+
+.pdot.sa {
+  background: var(--ac);
+  box-shadow: 0 0 10px var(--ac);
+}
+
+.pdot.sp {
+  background: #e0b36a;
+}
+
+.pdot.si {
+  background: #8fb4ff;
+}
+
+.pdot.st {
+  background: #aeb8c4;
+}
+
+.pdot.sd {
+  background: #9be3b0;
+}
+
+.pdot.sx {
+  background: #6b727c;
+}
+
+.pj-pin {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  margin: -8px -8px -8px 0;
+  border: 0;
+  background: none;
+  color: var(--mu);
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.pj-pin.on {
+  color: #ffd27a;
+}
+
+/* À faire maintenant */
+.pinblock,
+.pinhome {
+  padding: 14px;
+  margin-bottom: 14px;
+}
+
+.pn-row,
+.ph-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0 2px;
+  cursor: pointer;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  margin-top: 12px;
+}
+
+.pn-t,
+.ph-t {
+  flex: 1;
+  min-width: 0;
+}
+
+.pn-next {
+  margin-top: 3px;
+  font-weight: 600;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.pn-t .pj-bar {
+  margin-left: 0;
+}
+
+.ph-t .mu {
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+
+.pn-ok {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--bd);
+  background: var(--gl);
+  color: var(--tx);
+  font-size: 18px;
+  cursor: pointer;
+  transition: transform 0.15s, background 0.2s;
+}
+
+.pn-ok:active {
+  transform: scale(0.9);
+  background: var(--ac);
+  color: #000;
+}
+
+.pn-ok[hidden] {
+  display: none;
+}
+
+/* Fiche d'un projet */
+.pf-next {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.pf-next .in {
+  flex: 1;
+}
+
+.pf-pct {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 14px;
+}
+
+.pf-pct .range {
+  margin: 0;
+  flex: 1;
+}
+
+.pf-notes {
+  resize: vertical;
+  min-height: 110px;
+  line-height: 1.45;
+}
+
+.pill.pf-del {
+  color: #ff8a8a;
+}

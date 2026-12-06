@@ -7,6 +7,7 @@ import { isTest } from '../env.js';
 import { syncMessage } from '../syncstatus.js';
 import { fmtCount, fmtProgress } from '../logic/counts.js';
 import { getRoutine } from '../logic/routine.js';
+import { renderPinnedHome } from './projects.js';
 
 const fmtL = (cl) => String(cl / 100).replace('.', ',');
 
@@ -128,6 +129,7 @@ export function renderHome(state, d, view, sync) {
         <div class="glass"><b class="num">—</b><span>séances</span></div>
       </div>
 
+      ${renderPinnedHome(state)}
       <div class="row" style="margin:0 4px 6px"><h3 style="margin:0">Règles du jour</h3><b class="u num" style="color:var(--ac)">${d.pct} %</b></div>
       <div class="hint">Maintiens une règle 2 secondes pour la valider.</div>
       ${renderRules(state, d, view.pop)}

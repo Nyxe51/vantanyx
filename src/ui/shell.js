@@ -3,13 +3,13 @@ import { icons } from './icons.js';
 const TAB_LABELS = [
   ['accueil', 'Accueil'],
   ['sport', 'Sport'],
+  ['projets', 'Projets'],
   ['stats', 'Stats'],
 ];
 
 const MENU = [
   ['profil', 'Profil'],
   ['glow', 'Glow up'],
-  ['objectifs', 'Objectifs ultimes'],
   ['rangs', 'Rang et badges'],
   ['couleurs', 'Couleurs'],
   ['poids', 'Poids'],

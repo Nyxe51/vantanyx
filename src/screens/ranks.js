@@ -8,7 +8,7 @@ const RANKS = ranksData.ranks;
 const orbBg = (hue) => `radial-gradient(circle at 35% 30%, #fff, hsl(${hue} 75% 58%) 42%, hsl(${hue} 70% 16%))`;
 
 // Badges ponctuels : les emplacements existent, ils se débloqueront quand les modules concernés seront là.
-const SPECIAL_BADGES = ['Premier mois', 'Record battu', 'Comparaison de photos', 'Objectif atteint'];
+const SPECIAL_BADGES = ['Premier mois', 'Record battu', 'Comparaison de photos', 'Projet terminé'];
 
 export function renderRanks(state, d) {
   const next = RANKS[d.rankIdx + 1];

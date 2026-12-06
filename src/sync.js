@@ -1,6 +1,7 @@
 // Synchronisation avec Firestore. Rangement des données :
 //   users/{uid}                  → profil, règles, réglages (couleur, cadrage du fond)
 //   users/{uid}/days/{AAAA-MM-JJ} → un document par jour (règles cochées, % du jour)
+//   users/{uid}/projects/{id}     → un document par projet (gestionnaire de projets)
 //   users/{uid}/media/homeBg      → la photo du fond d'accueil (lourde, donc à part)
 // `fs` = les fonctions Firestore, passées en paramètre pour pouvoir tester sans réseau.
 import defaultRules from './data/default-rules.json';
@@ -16,6 +17,8 @@ export function createSync({ db, fs, storage = globalThis.localStorage, ask = (m
     main: doc(db, 'users', uid),
     bg: doc(db, 'users', uid, 'media', 'homeBg'),
     days: collection(db, 'users', uid, 'days'),
+    projects: collection(db, 'users', uid, 'projects'),
+    project: (id) => doc(db, 'users', uid, 'projects', id),
     day: (key) => doc(db, 'users', uid, 'days', key),
   });
 
@@ -35,6 +38,8 @@ export function createSync({ db, fs, storage = globalThis.localStorage, ask = (m
     return {
       pushMain: (data) => track(safe(() => setDoc(r.main, data, { merge: true }))),
       pushDay: (key, day) => track(safe(() => setDoc(r.day(key), day))),
+      pushProject: (id, p) => track(safe(() => setDoc(r.project(id), p))),
+      deleteProject: (id) => track(safe(() => deleteDoc(r.project(id)))),
       pushBg: (src) => track(safe(() => (src ? setDoc(r.bg, { src }) : deleteDoc(r.bg)))),
     };
   }
@@ -82,11 +87,11 @@ export function createSync({ db, fs, storage = globalThis.localStorage, ask = (m
   // Renvoie la fonction qui arrête l'écoute.
   function listen(uid, { pseudo, onReady, onError }) {
     const r = refs(uid);
-    const ready = { main: false, days: false, bg: false };
+    const ready = { main: false, days: false, bg: false, projects: false };
     let ended = false;
     let created = false;
     const check = () => {
-      if (!ended && ready.main && ready.days && ready.bg) {
+      if (!ended && ready.main && ready.days && ready.bg && ready.projects) {
         ended = true;
         clearTimeout(timer);
         onReady();
@@ -100,6 +105,7 @@ export function createSync({ db, fs, storage = globalThis.localStorage, ask = (m
     const timer = setTimeout(() => {
       ready.days = true;
       ready.bg = true;
+      ready.projects = true;
       check();
     }, 3000);
 
@@ -142,6 +148,21 @@ export function createSync({ db, fs, storage = globalThis.localStorage, ask = (m
           });
           if (changes.length) store.applyDays(changes);
           if (!snap.metadata.fromCache || snap.size > 0) ready.days = true;
+          check();
+        },
+        fail,
+      ),
+      onSnapshot(
+        r.projects,
+        withMeta,
+        (snap) => {
+          const changes = [];
+          snap.docChanges().forEach((ch) => {
+            if (ch.doc.metadata.hasPendingWrites) return; // écho de notre propre envoi
+            changes.push({ id: ch.doc.id, data: ch.type === 'removed' ? null : ch.doc.data() });
+          });
+          if (changes.length) store.applyProjects(changes);
+          if (!snap.metadata.fromCache || snap.size > 0) ready.projects = true;
           check();
         },
         fail,
