@@ -120,7 +120,7 @@ function render() {
   if (!typing) {
     setSub(route.sub ? subHtml(route.sub, state, d) : null);
     if (route.sub === 'projet') {
-      const f = takeProjectFocus() || (getEditingProject() ? null : 'name');
+      const f = takeProjectFocus();
       if (f) setTimeout(() => { const i = document.getElementById(`pf-${f}`); if (i) i.focus(); }, 60);
     }
     if (route.sub === 'routine') {
@@ -300,10 +300,6 @@ document.addEventListener('click', (e) => {
       setEditingProject(el.dataset.id);
       openSub('projet');
       break;
-    case 'p-new':
-      setEditingProject(null);
-      openSub('projet');
-      break;
     case 'p-pin':
     case 'pf-pin': {
       if (act === 'pf-pin') {
@@ -326,9 +322,6 @@ document.addEventListener('click', (e) => {
     }
     case 'p-capture':
       captureProject();
-      break;
-    case 'pf-create':
-      createProjectFromForm();
       break;
     case 'pf-step': {
       const r = document.getElementById('pf-pct');
@@ -460,6 +453,7 @@ document.addEventListener('input', (e) => {
       if (ok) ok.hidden = !f.value.trim();
     }
     if (field === 'name' || field === 'next' || field === 'notes' || field === 'pct') queueProjectSave(getEditingProject(), field, f.value);
+    else if (field === 'cat') queueProjectSave(getEditingProject(), 'cat', pfValue('cat')); // catégorie tapée : enregistrée aussi sans quitter le champ
     return;
   }
   if (e.target.id === 'p-q') {
@@ -485,7 +479,10 @@ function captureProject() {
     input.focus();
     return;
   }
+  // Le projet arrive dans le statut du filtre affiché ; depuis « À relancer » ou « Archives », on revient sur « Tous » pour le voir.
   const status = PJ_STATUSES.slice(0, 4).includes(pview.filter) ? pview.filter : 'À trier';
+  if (pview.filter === 'stale' || pview.filter === 'archives') pview.filter = 'all';
+  pview.q = '';
   input.blur();
   const res = actions.addProject({ name, status });
   if (res.error) {
@@ -493,28 +490,16 @@ function captureProject() {
     return;
   }
   input.value = '';
-  showToast(`Ajouté dans « ${status} ».`);
+  pview.justAdded = res.id; // mis en avant un instant dans la liste
+  setTimeout(() => {
+    if (pview.justAdded === res.id) pview.justAdded = null;
+  }, 2500);
+  showToast(`Ajouté dans « ${status} ». Touche-le pour le détailler.`, 4000);
+  render();
   setTimeout(() => {
     const i = document.getElementById('p-capture');
     if (i) i.focus();
   }, 50);
-}
-
-function createProjectFromForm() {
-  const fields = {
-    name: pfValue('name'),
-    status: pfValue('status') || 'À trier',
-    next: pfValue('next'),
-    pct: pfValue('pct'),
-    notes: pfValue('notes'),
-    cat: pfValue('cat'),
-  };
-  const res = actions.addProject(fields);
-  if (res.error) showToast(res.error);
-  else {
-    closeSub();
-    showToast('Projet créé.');
-  }
 }
 
 // Fiche routine : ajoute l'étape tapée dans le champ « Ajouter » du passage j.

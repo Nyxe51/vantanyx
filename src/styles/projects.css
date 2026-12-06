@@ -180,10 +180,10 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 0 2px;
+  padding: 10px 0 0;
   cursor: pointer;
   border-top: 1px solid rgba(255, 255, 255, 0.07);
-  margin-top: 12px;
+  margin-top: 10px;
 }
 
 .pn-t,
@@ -262,4 +262,59 @@
 
 .pill.pf-del {
   color: #ff8a8a;
+}
+
+/* Rappel « à relancer » */
+.pj-nudge {
+  display: block;
+  width: 100%;
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 210, 122, 0.4);
+  background: rgba(255, 210, 122, 0.08);
+  color: #ffd27a;
+  font: 600 12.5px Manrope, system-ui, sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Projet qu'on vient d'ajouter */
+.pj-new {
+  animation: pjnew 2.4s ease-out;
+}
+
+@keyframes pjnew {
+  0%,
+  35% {
+    box-shadow: 0 0 0 2px var(--ac), 0 0 24px var(--ac);
+  }
+}
+
+/* Aperçu */
+.pj-sum {
+  padding: 14px;
+  margin: 16px 0 10px;
+}
+
+.sum-row {
+  display: grid;
+  grid-template-columns: 112px 1fr 24px;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  font-size: 12.5px;
+}
+
+.sum-row .pdot {
+  display: inline-block;
+  margin-right: 8px;
+}
+
+.sum-row .bar {
+  height: 6px;
+}
+
+.sum-row b {
+  text-align: right;
 }

@@ -61,6 +61,8 @@ export function createProject(projects, fields, now = Date.now(), id = newProjec
 export function patchProject(p, patch, now = Date.now()) {
   const c = cleanFields(patch, true);
   if (c.error) return c;
+  // Passer un projet en « Terminé » le met à 100 % (sauf si l'avancement est précisé dans la même modification).
+  if (c.status === 'Terminé' && p.status !== 'Terminé' && !('pct' in patch)) c.pct = 100;
   const next = { ...p, ...c };
   const changed = CONTENT_KEYS.some((k) => k in c && c[k] !== p[k]);
   if (changed) next.ts = now;
@@ -100,6 +102,20 @@ export function setArchived(p, value) {
 
 // « Prochaine action faite » : on vide la case (à toi d'en écrire une nouvelle) et le projet compte comme touché.
 export const completeNext = (p, now = Date.now()) => ({ ...p, next: '', ts: now });
+
+// Nombre de projets par statut, archives comprises (Terminé et Abandonné y sont toujours).
+export function statusCounts(projects) {
+  const c = {};
+  for (const s of STATUSES) c[s] = 0;
+  for (const p of Object.values(projects)) c[p.status]++;
+  return c;
+}
+
+// Avancement moyen des projets Actifs non archivés (null s'il n'y en a pas).
+export function avgActivePct(projects) {
+  const l = Object.values(projects).filter((p) => p.status === 'Actif' && !isArchived(p));
+  return l.length ? Math.round(l.reduce((a, p) => a + p.pct, 0) / l.length) : null;
+}
 
 export function categories(projects) {
   const out = [...BASE_CATS];
