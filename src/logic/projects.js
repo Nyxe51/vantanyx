@@ -1,6 +1,7 @@
 // Gestionnaire de projets : calculs purs, sans écran. Isolé du reste de l'appli : aucun XP, aucun lien avec les règles ni les stats.
-// Un projet = { id, name, status, next, pct, notes, cat, pin?, arch?, ts }.
+// Un projet = { id, name, status, next, pct, notes, cat, icon?, pin?, arch?, ts }.
 //   next = la seule prochaine action ; pct = avancement 0-100 ; ts = dernière modification de CONTENU (ms) ;
+//   icon = pictogramme choisi (un id de PROJECT_ICONS ; absent = automatique, voir iconOf) ;
 //   pin = épinglé (3 maximum) ; arch = archivé à la main (Terminé et Abandonné sont toujours rangés dans les archives).
 export const STATUSES = ['Actif', 'En pause', 'Idée', 'À trier', 'Terminé', 'Abandonné'];
 export const DONE_STATUSES = ['Terminé', 'Abandonné'];
@@ -10,6 +11,25 @@ export const PIN_MAX = 3;
 export const MAX_PROJECTS = 300;
 export const LIMITS = { name: 60, next: 90, notes: 2000, cat: 30 };
 const DAY = 86400000;
+
+// Pictogrammes proposés pour un projet (les dessins sont dans ui/picto.js, même identifiants).
+export const PROJECT_ICONS = [
+  'folder', 'spark', 'palette', 'pen', 'briefcase', 'growth',
+  'dumbbell', 'bolt', 'flag', 'music', 'mic', 'camera',
+  'video', 'code', 'globe', 'book', 'target', 'rocket',
+  'bulb', 'heart', 'money', 'shirt', 'plane', 'gamepad',
+  'leaf', 'crown', 'shield', 'box', 'calendar',
+];
+// Pictogramme automatique : celui de la catégorie de base, sinon un pictogramme stable tiré de l'identifiant.
+const CAT_ICONS = { Création: 'palette', Business: 'briefcase', Sport: 'dumbbell', Musique: 'music' };
+const AUTO_ICONS = ['spark', 'bulb', 'rocket', 'target', 'flag', 'box', 'globe', 'book', 'crown', 'leaf', 'bolt', 'shield'];
+export function autoIcon(p) {
+  if (CAT_ICONS[p.cat]) return CAT_ICONS[p.cat];
+  let h = 0;
+  for (const ch of String(p.id || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return AUTO_ICONS[h % AUTO_ICONS.length];
+}
+export const iconOf = (p) => (PROJECT_ICONS.includes(p.icon) ? p.icon : autoIcon(p));
 
 export const isArchived = (p) => p.arch === true || DONE_STATUSES.includes(p.status);
 export const daysSince = (p, now) => Math.max(0, Math.floor((now - (p.ts || 0)) / DAY));
@@ -47,6 +67,8 @@ function cleanFields(f, partial) {
   }
   if (!partial || 'notes' in f) out.notes = String(f.notes ?? '').replace(/\r/g, '').trimEnd().slice(0, LIMITS.notes);
   if (!partial || 'cat' in f) out.cat = line(f.cat, LIMITS.cat);
+  // Pictogramme : un id connu, sinon '' (= automatique). Cosmétique : ne compte pas comme « avoir touché » au projet.
+  if ('icon' in f) out.icon = PROJECT_ICONS.includes(f.icon) ? f.icon : '';
   return out;
 }
 
@@ -54,6 +76,7 @@ export function createProject(projects, fields, now = Date.now(), id = newProjec
   if (Object.keys(projects).length >= MAX_PROJECTS) return { error: `${MAX_PROJECTS} projets maximum.` };
   const c = cleanFields({ status: 'À trier', pct: 0, next: '', notes: '', cat: '', ...fields }, false);
   if (c.error) return c;
+  if (!c.icon) delete c.icon;
   return { project: { id, ...c, ts: now } };
 }
 
@@ -64,6 +87,7 @@ export function patchProject(p, patch, now = Date.now()) {
   // Passer un projet en « Terminé » le met à 100 % (sauf si l'avancement est précisé dans la même modification).
   if (c.status === 'Terminé' && p.status !== 'Terminé' && !('pct' in patch)) c.pct = 100;
   const next = { ...p, ...c };
+  if ('icon' in c && !c.icon) delete next.icon;
   const changed = CONTENT_KEYS.some((k) => k in c && c[k] !== p[k]);
   if (changed) next.ts = now;
   return { project: next };
@@ -160,6 +184,7 @@ export function sanitizeStored(p) {
   const c = cleanFields(p, false);
   if (c.error) return null;
   const out = { id: p.id, ...c, ts: Number.isFinite(p.ts) && p.ts >= 0 ? Math.floor(p.ts) : 0 };
+  if (!out.icon) delete out.icon;
   if (p.pin === true) out.pin = true;
   if (p.arch === true) out.arch = true;
   return out;

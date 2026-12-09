@@ -1,6 +1,7 @@
 // Gestionnaire de projets : onglet Projets, fiche d'un projet, bloc « Projets épinglés » de l'accueil.
 import { esc } from '../ui/html.js';
 import * as PJ from '../logic/projects.js';
+import { picto } from '../ui/picto.js';
 
 // État d'affichage (non sauvegardé)
 export const view = { filter: 'all', cat: '', q: '', justAdded: null };
@@ -30,16 +31,22 @@ const FILTERS = [
 ];
 const STATUS_CLASS = { Actif: 'sa', 'En pause': 'sp', Idée: 'si', 'À trier': 'st', Terminé: 'sd', Abandonné: 'sx' };
 const dot = (status) => `<i class="pdot ${STATUS_CLASS[status] || ''}"></i>`;
+const STATUS_PILL = { Actif: 'sa', 'En pause': 'sp', Idée: 'si', 'À trier': 'st', Terminé: 'sd', Abandonné: 'sx' };
+const spill = (status) => `<span class="spill ${STATUS_PILL[status] || ''}">${esc(status)}</span>`;
+// Pastille de pictogramme (size : '' | 'sm' | 'lg'). Un projet épinglé porte une petite étoile.
+const ico = (p, size = '') => `<span class="pico${size ? ` ${size}` : ''}${p.pin ? ' pinned' : ''}${PJ.isArchived(p) ? ' dim' : ''}">${picto(PJ.iconOf(p))}${p.pin ? '<i class="pico-pin" aria-hidden="true">★</i>' : ''}</span>`;
 const ago = (n) => (n <= 0 ? 'aujourd’hui' : n === 1 ? 'hier' : `il y a ${n} jours`);
 
 function row(p, now) {
   const stale = PJ.isStale(p, now);
   const open = !PJ.isArchived(p);
-  return `<div class="glass pj${stale ? ' pj-stale' : ''}${view.justAdded === p.id ? ' pj-new' : ''}" data-act="p-open" data-id="${esc(p.id)}">
-    <div class="pj-top">${dot(p.status)}<b class="pj-name">${esc(p.name)}</b>
+  const live = open && (p.status === 'Actif' || p.status === 'En pause');
+  return `<div class="glass pj${stale ? ' pj-stale' : ''}${p.pin ? ' pj-pinned' : ''}${view.justAdded === p.id ? ' pj-new' : ''}" data-act="p-open" data-id="${esc(p.id)}">
+    <div class="pj-top">${ico(p)}
+      <div class="pj-id"><b class="pj-name">${esc(p.name)}</b>
+        <div class="pj-meta">${spill(p.status)}${p.cat ? `<span class="mu">${esc(p.cat)}</span>` : ''}${p.arch ? '<span class="mu">archivé</span>' : ''}</div></div>
       ${open ? `<button class="pj-pin${p.pin ? ' on' : ''}" data-act="p-pin" data-id="${esc(p.id)}" aria-label="${p.pin ? 'Retirer des épinglés' : 'Épingler'}" aria-pressed="${!!p.pin}">★</button>` : ''}</div>
-    <div class="mu pj-meta">${esc(p.status)}${p.cat ? ` · ${esc(p.cat)}` : ''}${p.arch ? ' · archivé' : ''}</div>
-    ${p.next ? `<div class="pj-next">→ ${esc(p.next)}</div>` : open && (p.status === 'Actif' || p.status === 'En pause') ? '<div class="pj-next mu">Pas de prochaine action</div>' : ''}
+    ${p.next ? `<div class="pj-next">→ ${esc(p.next)}</div>` : live ? '<div class="pj-next mu">Pas de prochaine action</div>' : ''}
     <div class="pj-bar"><div class="bar"><i style="width:${p.pct}%"></i></div><span class="mu num">${p.pct} %</span></div>
     ${stale ? `<div class="pj-warn">Sans activité depuis ${PJ.daysSince(p, now)} jours</div>` : ''}
   </div>`;
@@ -84,7 +91,8 @@ function pinnedBlock(state, now) {
     ${pins
       .map(
         (p) => `<div class="pn-row" data-act="p-open" data-id="${esc(p.id)}">
-        <div class="pn-t"><b>${esc(p.name)}</b><div class="pn-next${p.next ? '' : ' mu'}">${p.next ? `→ ${esc(p.next)}` : 'Pas de prochaine action : touche pour en écrire une'}</div>
+        ${ico(p, 'lg')}
+        <div class="pn-t"><b class="pn-name">${esc(p.name)}</b><div class="pn-next${p.next ? '' : ' mu'}">${p.next ? `→ ${esc(p.next)}` : 'Pas de prochaine action : touche pour en écrire une'}</div>
           <div class="pj-bar"><div class="bar"><i style="width:${p.pct}%"></i></div><span class="mu num">${p.pct} %</span></div></div>
         ${p.next ? `<button class="pn-ok" data-act="p-next-done" data-id="${esc(p.id)}" aria-label="Prochaine action faite">✓</button>` : ''}
       </div>`,
@@ -144,14 +152,31 @@ export function renderPinnedHome(state) {
     ${pins
       .map(
         (p) => `<div class="ph-row" data-act="p-open" data-id="${esc(p.id)}">
+        ${ico(p)}
         <div class="ph-t"><b>${esc(p.name)}</b><div class="mu">${p.next ? `→ ${esc(p.next)}` : 'Pas de prochaine action'}</div></div>
-        <span class="mu num">${p.pct} %</span></div>`,
+        <span class="pring" style="--p:${p.pct}" aria-label="${p.pct} %"><b class="num">${p.pct}</b></span></div>`,
       )
       .join('')}
   </div>`;
 }
 
 // ---------- fiche d'un projet (nouveau ou existant) ----------
+// Grille de pictogrammes : « Auto » (celui de la catégorie) en premier, puis tous les autres.
+function iconPicker(p) {
+  const cur = PJ.PROJECT_ICONS.includes(p.icon) ? p.icon : '';
+  const tile = (value, label, svg, id = '') => `<label class="ipick"><input type="radio" name="pf-icon" data-pf="icon" value="${value}"${value === cur ? ' checked' : ''} aria-label="${esc(label)}"><span${id ? ` id="${id}"` : ''}>${svg}</span></label>`;
+  return [tile('', 'Automatique', picto(PJ.autoIcon(p)), 'pf-auto-icon').replace('</span></label>', '<em>Auto</em></span></label>'), ...PJ.PROJECT_ICONS.map((k) => tile(k, k, picto(k)))].join('');
+}
+
+// Après un enregistrement : remet à jour les pictogrammes de la fiche (sans la redessiner, pour ne pas fermer le clavier).
+export function refreshFormIcon(state) {
+  const p = editing && state.projects[editing];
+  if (!p) return;
+  const hero = document.getElementById('pf-hero-icon');
+  if (hero) hero.innerHTML = picto(PJ.iconOf(p));
+  const auto = document.getElementById('pf-auto-icon');
+  if (auto) auto.innerHTML = picto(PJ.autoIcon(p)) + '<em>Auto</em>';
+}
 export function renderProjectForm(state, now) {
   const p = editing ? state.projects[editing] : null;
   if (!p) return `<div class="top"><button class="back" data-act="back">‹ Retour</button></div><div class="pad"><div class="glass card soon"><b>Projet introuvable</b></div></div>`;
@@ -164,9 +189,11 @@ export function renderProjectForm(state, now) {
   const archived = PJ.isArchived(p);
   return `<div class="top"><button class="back" data-act="back">‹ Retour</button></div>
     <div class="pad">
-      <h2 style="margin-bottom:12px">Projet</h2>
+      <div class="pf-hero"><span class="pico xl" id="pf-hero-icon">${picto(PJ.iconOf(p))}</span><div><h2>Projet</h2><div class="mu">${spill(status)}${p.pin ? ' <span class="mu">· épinglé</span>' : ''}</div></div></div>
       <label class="lbl" for="pf-name">Nom</label>
       <input class="in" id="pf-name" data-pf="name" maxlength="${PJ.LIMITS.name}" placeholder="Ex. Nyxe Studio" value="${esc(p.name)}" autocomplete="off">
+      <span class="lbl">Pictogramme</span>
+      <div class="glass card pf-icons" role="radiogroup" aria-label="Pictogramme">${iconPicker(p)}</div>
       <span class="lbl">Statut</span>
       <div class="cats">${statusChips}</div>
       <label class="lbl" for="pf-next">Prochaine action (une seule)</label>

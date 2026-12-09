@@ -29,7 +29,7 @@ import { renderSoon, renderSubScreen } from './screens/soon.js';
 import { renderSettings } from './screens/settings.js';
 import { renderCount, setCounting, getCounting } from './screens/count.js';
 import { MAX_COUNT } from './logic/counts.js';
-import { renderProjects, renderProjectForm, renderProjectList, view as pview, setEditingProject, getEditingProject, setProjectFocus, takeProjectFocus } from './screens/projects.js';
+import { renderProjects, renderProjectForm, renderProjectList, view as pview, setEditingProject, getEditingProject, setProjectFocus, takeProjectFocus, refreshFormIcon } from './screens/projects.js';
 import { STATUSES as PJ_STATUSES } from './logic/projects.js';
 import { renderRoutine, renderTodo, setRoutine, getRoutineId, toggleAdding, setTodo, getTodo, setPendingFocus, takePendingFocus } from './screens/routine.js';
 import { renderRulesEditor, renderRuleForm, setEditing, getEditing } from './screens/rules.js';
@@ -424,7 +424,7 @@ function flushProjectSave() {
   if (res.error) {
     showToast(res.error);
     render(); // remet la valeur d'avant
-  }
+  } else if ('icon' in patch || 'cat' in patch) refreshFormIcon(getState()); // pictogramme visible tout de suite, sans redessiner la fiche
 }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) flushProjectSave();
@@ -440,6 +440,7 @@ function pfValue(field) {
     return c ? c.value : '';
   }
   if (field === 'status') return (document.querySelector('input[name="pf-status"]:checked') || {}).value;
+  if (field === 'icon') return (document.querySelector('input[name="pf-icon"]:checked') || {}).value ?? '';
   return document.getElementById('pf-' + field).value;
 }
 
