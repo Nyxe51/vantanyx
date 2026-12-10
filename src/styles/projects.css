@@ -14,8 +14,11 @@
 .pcap .btn {
   width: 48px;
   padding: 0;
-  font-size: 20px;
+  font-size: 22px;
   border-radius: 14px;
+  border-color: transparent;
+  color: #05060a;
+  background: linear-gradient(135deg, #fff 0%, #aeb8c4 48%, #f4f8fc 100%);
 }
 
 .pchips {
@@ -50,10 +53,15 @@
   transform: scale(0.95);
 }
 
+.pchip {
+  background: none;
+  color: var(--mu);
+}
+
 .pchip.on {
-  background: #fff;
-  color: #000;
-  border-color: #fff;
+  color: #fff;
+  border-color: hsl(var(--h) calc(var(--s) + 14%) 66% / 0.75);
+  background: hsl(var(--h) calc(var(--s) + 10%) 50% / 0.16);
 }
 
 .pchip.zero:not(.on) {
@@ -119,6 +127,9 @@
 }
 
 .pj-warn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin: 8px 0 0;
   color: #ffd27a;
   font-size: 12px;
@@ -129,58 +140,31 @@
   border-color: rgba(255, 210, 122, 0.4);
 }
 
-/* Projet épinglé : fin liseré doré à gauche */
-.pj-pinned {
-  box-shadow: inset 3px 0 0 #ffd27a, inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 10px 30px rgba(0, 0, 0, 0.45);
-}
-
-.pdot {
-  flex: none;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--mu);
-}
-
-.pdot.sa {
-  background: var(--ac);
-  box-shadow: 0 0 10px var(--ac);
-}
-
-.pdot.sp {
-  background: #e0b36a;
-}
-
-.pdot.si {
-  background: #8fb4ff;
-}
-
-.pdot.st {
-  background: #aeb8c4;
-}
-
-.pdot.sd {
-  background: #9be3b0;
-}
-
-.pdot.sx {
-  background: #6b727c;
-}
-
 .pj-pin {
   flex: none;
+  display: grid;
+  place-items: center;
   width: 44px;
   height: 44px;
   margin: -8px -8px -8px 0;
   border: 0;
   background: none;
   color: var(--mu);
-  font-size: 20px;
   cursor: pointer;
 }
 
 .pj-pin.on {
-  color: #ffd27a;
+  color: var(--tx);
+}
+
+.pushpin {
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 /* À faire maintenant */
@@ -347,11 +331,10 @@
   place-items: center;
   width: 44px;
   height: 44px;
-  border-radius: 14px;
-  color: #eef2f6;
-  border: 1px solid rgba(210, 230, 255, 0.22);
-  background: linear-gradient(145deg, hsl(var(--h) calc(var(--s) + 8%) 42% / 0.5), rgba(255, 255, 255, 0.05));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 4px 14px rgba(0, 0, 0, 0.35);
+  border-radius: 12px;
+  color: var(--tx);
+  border: 1px solid var(--bd);
+  background: rgba(255, 255, 255, 0.05);
 }
 
 .pico svg {
@@ -367,13 +350,12 @@
 .pico.lg {
   width: 48px;
   height: 48px;
-  border-radius: 15px;
 }
 
 .pico.xl {
   width: 60px;
   height: 60px;
-  border-radius: 18px;
+  border-radius: 16px;
 }
 
 .pico.xl svg {
@@ -388,36 +370,56 @@
 
 .pico-pin {
   position: absolute;
-  top: -6px;
-  right: -6px;
-  display: grid;
-  place-items: center;
+  top: -9px;
+  right: -7px;
+  display: block;
   width: 18px;
   height: 18px;
-  border-radius: 50%;
-  background: #ffd27a;
-  color: #1a1100;
-  font-size: 10px;
-  font-style: normal;
-  line-height: 1;
-  box-shadow: 0 0 10px rgba(255, 210, 122, 0.6);
+  color: #fff;
+  transform: rotate(35deg);
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8));
 }
 
-/* Statut en petite pastille */
+.pico-pin .pushpin {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.5;
+}
+
+/* Statut : pastille avec icône */
 .spill {
-  display: inline-block;
-  padding: 2px 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
   border-radius: 99px;
   border: 1px solid var(--bd);
-  background: var(--gl);
   color: var(--mu);
   font: 600 11px Manrope, system-ui, sans-serif;
+  white-space: nowrap;
+}
+
+.spill svg,
+.pcat svg,
+.pj-warn svg,
+.gh-pj svg {
+  flex: none;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.spill svg {
+  width: 12px;
+  height: 12px;
 }
 
 .spill.sa {
-  color: #fff;
-  border-color: var(--ac);
-  background: hsl(var(--h) calc(var(--s) + 6%) 40% / 0.35);
+  color: #05060a;
+  border-color: transparent;
+  background: linear-gradient(135deg, #fff 0%, #aeb8c4 48%, #f4f8fc 100%);
 }
 
 .spill.sp {
@@ -426,44 +428,272 @@
 }
 
 .spill.si {
-  color: #8fb4ff;
-  border-color: rgba(143, 180, 255, 0.4);
+  color: #b9c6ff;
+  border-style: dashed;
+  border-color: rgba(185, 198, 255, 0.55);
 }
 
 .spill.sd {
-  color: #9be3b0;
-  border-color: rgba(155, 227, 176, 0.4);
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.45);
 }
 
-.spill.sx {
-  color: #8a919b;
+/* Catégorie : petites capitales espacées, avec son icône */
+.pcat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: hsl(var(--h) calc(var(--s) + 14%) 74%);
+  font: 600 10.5px Manrope, system-ui, sans-serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
 }
 
-/* Anneau d'avancement (accueil) */
-.pring {
-  flex: none;
+.pcat svg {
+  width: 12px;
+  height: 12px;
+  stroke-width: 1.8;
+}
+
+/* Titres de section */
+.gh-pj {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 22px 4px 10px;
+  color: var(--mu);
+  font: 600 11.5px Manrope, system-ui, sans-serif;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.gh-pj svg {
+  width: 15px;
+  height: 15px;
+  color: hsl(var(--h) calc(var(--s) + 14%) 72%);
+}
+
+h3.gh-in {
+  margin: 0;
+}
+
+/* Tuiles de résumé */
+.ptiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 2px 0 6px;
+}
+
+.ptile {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  padding: 10px 6px;
+  border-radius: 18px;
+  border: 1px solid var(--bd);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02));
+  color: var(--tx);
+  font: inherit;
+  cursor: default;
+}
+
+button.ptile {
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+
+button.ptile:active {
+  transform: scale(0.96);
+}
+
+.ptile svg {
+  width: 20px;
+  height: 20px;
+  margin-bottom: 2px;
+  stroke: hsl(var(--h) calc(var(--s) + 14%) 72%);
+  fill: none;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ptile b {
+  font: 600 20px Unbounded, system-ui, sans-serif;
+}
+
+.ptile span {
+  color: var(--mu);
+  font-size: 11.5px;
+}
+
+/* Carte épinglée : bordure lumineuse */
+.pj-pinned {
+  border-color: hsl(var(--h) calc(var(--s) + 10%) 66% / 0.6);
+  box-shadow: 0 0 24px hsl(var(--h) var(--s) 62% / 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+/* États vides */
+.pj-empty {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 30px 14px;
+  color: var(--mu);
+  font-size: 14px;
+  text-align: center;
+}
+
+.pj-empty svg {
+  width: 34px;
+  height: 34px;
+  stroke: hsl(var(--h) calc(var(--s) + 14%) 62% / 0.45);
+  fill: none;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Fiche : statut et catégorie en pastilles à icône */
+.pf-seg span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.pf-seg svg {
+  width: 15px;
+  height: 15px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.cat.pf-seg input:checked + span {
+  background: linear-gradient(135deg, #fff 0%, #aeb8c4 48%, #f4f8fc 100%);
+  border-color: transparent;
+}
+
+.pdot {
+  display: inline-block;
+  margin-right: 8px;
+}
+
+.sum-row .bar {
+  height: 6px;
+}
+
+.sum-row b {
+  text-align: right;
+}
+
+/* ---------- Pictogrammes ---------- */
+.pico {
   position: relative;
+  flex: none;
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: conic-gradient(var(--ac) calc(var(--p) * 1%), rgba(255, 255, 255, 0.14) 0);
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  color: var(--tx);
+  border: 1px solid var(--bd);
+  background: rgba(255, 255, 255, 0.05);
 }
 
-.pring::after {
-  content: '';
+.pico svg {
+  width: 22px;
+  height: 22px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pico.lg {
+  width: 48px;
+  height: 48px;
+}
+
+.pico.xl {
+  width: 60px;
+  height: 60px;
+  border-radius: 16px;
+}
+
+.pico.xl svg {
+  width: 30px;
+  height: 30px;
+}
+
+.pico.dim {
+  opacity: 0.55;
+  filter: grayscale(1);
+}
+
+.pico-pin {
   position: absolute;
-  inset: 3px;
-  border-radius: 50%;
-  background: #0c0e12;
+  top: -9px;
+  right: -7px;
+  display: block;
+  width: 18px;
+  height: 18px;
+  color: #fff;
+  transform: rotate(35deg);
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8));
 }
 
-.pring b {
-  position: relative;
-  z-index: 1;
-  font-size: 11px;
-  font-weight: 700;
+.pico-pin .pushpin {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.5;
+}
+
+/* Statut : point de couleur + texte */
+.spill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--tx);
+  font: 600 12px Manrope, system-ui, sans-serif;
+}
+
+.pdot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #8a919b;
+}
+
+.pdot.sa {
+  background: var(--ac);
+  box-shadow: 0 0 8px var(--ac);
+}
+
+.pdot.sp {
+  background: #e0b36a;
+}
+
+.pdot.si {
+  background: #8fb4ff;
+}
+
+.pdot.st {
+  background: #cfd6de;
+}
+
+.pdot.sd {
+  background: #9be3b0;
+}
+
+.ph-pct {
+  flex: none;
+  font: 600 13px Manrope, system-ui, sans-serif;
+  color: var(--mu);
 }
 
 .ph-t b {
@@ -486,8 +716,8 @@
 .pf-icons {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
-  gap: 8px;
-  padding: 12px;
+  gap: 6px;
+  padding: 10px;
   margin-bottom: 12px;
 }
 
@@ -507,12 +737,12 @@
   display: grid;
   place-items: center;
   aspect-ratio: 1;
-  border-radius: 12px;
-  border: 1px solid var(--bd);
-  background: var(--gl);
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: none;
   color: var(--mu);
   cursor: pointer;
-  transition: transform 0.15s, background 0.2s, color 0.2s;
+  transition: transform 0.15s, border-color 0.2s, color 0.2s;
 }
 
 .ipick span:active {
@@ -543,12 +773,17 @@
 }
 
 .ipick input:checked + span {
-  background: #fff;
-  color: #000;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
   border-color: #fff;
 }
 
 .ipick input:focus-visible + span {
   outline: 2px solid var(--ac);
   outline-offset: 2px;
+}
+
+.pj-warn svg {
+  width: 13px;
+  height: 13px;
 }

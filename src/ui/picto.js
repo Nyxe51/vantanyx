@@ -33,3 +33,23 @@ const P = {
 
 export const PICTO_IDS = Object.keys(P);
 export const picto = (id) => `<svg viewBox="0 0 24 24" aria-hidden="true">${P[id] || P.folder}</svg>`;
+
+// Punaise (épinglé) : pas dans la liste des pictogrammes de projet.
+export const pushpin = (filled = false) =>
+  `<svg class="pushpin" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3z"${filled ? ' fill="currentColor"' : ''}/><path d="M12 14v7"/></svg>`;
+
+// Petits glyphes d'interface (statuts, catégories, alertes) : hors de la liste des pictogrammes de projet.
+const X = {
+  pause: '<path d="M8 5v14M16 5v14"/>',
+  clock: '<path d="M12 7v5l3 2M12 3a9 9 0 100 18 9 9 0 000-18z"/>',
+  inbox: '<path d="M3 13l3-8h12l3 8v6H3zM3 13h5l1 2h6l1-2h5"/>',
+  check: '<path d="M5 12l5 5 9-10"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  tag: '<path d="M3 4h8l9 9-7 7-10-10z"/><circle cx="7.5" cy="8.5" r="1"/>',
+  pin: '<path d="M9 3h6l-1 6 3 3v2H7v-2l3-3z"/><path d="M12 14v7"/>',
+};
+export const glyph = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${X[name] || P[name] || X.tag}</svg>`;
+const STATUS_GLYPH = { Actif: 'bolt', 'En pause': 'pause', Idée: 'bulb', 'À trier': 'inbox', Terminé: 'check', Abandonné: 'x' };
+const CAT_GLYPH = { Création: 'palette', Business: 'briefcase', Sport: 'dumbbell', Musique: 'music' };
+export const statusGlyph = (status) => glyph(STATUS_GLYPH[status] || 'tag');
+export const catGlyph = (cat) => glyph(CAT_GLYPH[cat] || 'tag');
