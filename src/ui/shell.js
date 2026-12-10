@@ -11,7 +11,6 @@ const MENU = [
   ['profil', 'Profil'],
   ['glow', 'Glow up'],
   ['rangs', 'Rang et badges'],
-  ['couleurs', 'Couleurs'],
   ['poids', 'Poids'],
   ['reglages', 'Réglages'],
 ];

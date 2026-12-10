@@ -62,7 +62,7 @@ export function createSync({ db, fs, storage = globalThis.localStorage, ask = (m
       schemaVersion: SCHEMA_VERSION,
       profile: { pseudo },
       rules: imported && imported.rules ? imported.rules : JSON.parse(JSON.stringify(defaultRules)),
-      ui: { bgFit: (imported && imported.ui && imported.ui.bgFit) || null, colorIndex: (imported && imported.ui && imported.ui.colorIndex) || 0 },
+      ui: { bgFit: (imported && imported.ui && imported.ui.bgFit) || null, colorIndex: (imported && imported.ui && imported.ui.colorIndex) || 0, customHue: null, colorCustom: false },
     };
     const days = imported ? Object.entries(imported.days || {}) : [];
     const bg = imported && imported.ui ? imported.ui.bg : null;

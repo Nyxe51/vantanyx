@@ -1,6 +1,6 @@
 // Routage par « hash » (#/accueil) : GitHub Pages ne gère pas les vraies adresses d'écran.
 export const TABS = ['accueil', 'sport', 'projets', 'stats'];
-export const SUBS = ['profil', 'glow', 'rangs', 'poids', 'reglages', 'couleurs', 'fond', 'regles', 'regle', 'saisie', 'routine', 'todo', 'projet'];
+export const SUBS = ['profil', 'glow', 'rangs', 'poids', 'reglages', 'perso', 'fond', 'regles', 'regle', 'saisie', 'routine', 'todo', 'projet'];
 
 let lastTab = 'accueil';
 const listeners = new Set();

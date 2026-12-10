@@ -5,7 +5,6 @@ import { isTest } from '../env.js';
 import ranksData from '../data/ranks.json';
 
 const RANKS = ranksData.ranks;
-const orbBg = (hue) => `radial-gradient(circle at 35% 30%, #fff, hsl(${hue} 75% 58%) 42%, hsl(${hue} 70% 16%))`;
 
 // Badges ponctuels : les emplacements existent, ils se débloqueront quand les modules concernés seront là.
 const SPECIAL_BADGES = ['Premier mois', 'Record battu', 'Comparaison de photos', 'Projet terminé'];
@@ -42,8 +41,8 @@ export function renderRanks(state, d) {
 
       <div class="glass card"><table>${RANKS.map(row).join('')}</table></div>
 
-      <div class="glass card row link" data-act="sub" data-arg="couleurs">
-        <div><b>Couleurs</b><div class="mu">${d.rankIdx + 1} / ${RANKS.length} débloquées</div></div>
+      <div class="glass card row link" data-act="sub" data-arg="perso">
+        <div><b>Couleurs</b><div class="mu">${d.rankIdx + 1} / ${RANKS.length} débloquées${d.customUnlocked ? ' · couleur libre' : ''}</div></div>
         <span class="mu">›</span>
       </div>
 
@@ -67,24 +66,5 @@ export function renderRanks(state, d) {
       </div>`
           : ''
       }
-    </div>`;
-}
-
-export function renderColors(state, d) {
-  const chosen = Math.min(state.ui.colorIndex || 0, d.rankIdx);
-  const orbs = RANKS.map((r, i) => {
-    const ok = i <= d.rankIdx;
-    const on = ok && i === chosen;
-    return `<div class="glass card orbcard${on ? ' on-b' : ''}${ok ? '' : ' off'}" ${ok ? `data-act="color" data-arg="${i}"` : ''}>
-      <div class="orb" style="background:${ok ? orbBg(r.hue) : '#15181d'}">${ok ? '' : icons.lock}</div>
-      <b class="u" style="font-size:13px">${esc(r.name)}</b>
-      <div class="mu">${ok ? (on ? 'Active' : 'Débloquée') : `Niveau ${r.minLevel}`}</div></div>`;
-  }).join('');
-
-  return `<div class="top"><button class="back" data-act="back">‹ Retour</button></div>
-    <div class="pad">
-      <h2 style="margin-bottom:6px">Couleurs</h2>
-      <p class="mu" style="margin-bottom:14px">Chaque rang atteint débloque sa couleur. Elle teinte toute l’appli ; son intensité suit ton % du jour.</p>
-      <div class="g2">${orbs}</div>
     </div>`;
 }

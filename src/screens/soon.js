@@ -7,7 +7,7 @@ const TITLES = {
   glow: 'Glow up',
   objectifs: 'Objectifs ultimes',
   rangs: 'Rang et badges',
-  couleurs: 'Couleurs',
+  perso: 'Personnalisation',
   poids: 'Poids',
   reglages: 'Réglages',
 };

@@ -1,3 +1,4 @@
+import { CUSTOM_COLOR_LEVEL, isHue } from './color.js';
 import { todayKey } from './dates.js';
 import { dayPercent, rulesDone, activeRules } from './rules.js';
 import { levelProgress, xpAt } from './xp.js';
@@ -22,6 +23,9 @@ export function derive(state, ranks) {
   }
   const rankIdx = rankIndexForLevel(lp.level, ranks);
   const colorIdx = Math.min(state.ui.colorIndex || 0, rankIdx);
+  // Couleur libre : active seulement si choisie ET débloquée (niveau suffisant).
+  const customUnlocked = lp.level >= CUSTOM_COLOR_LEVEL;
+  const customActive = customUnlocked && state.ui.colorCustom === true && isHue(state.ui.customHue);
   return {
     today,
     values: day.v,
@@ -39,7 +43,9 @@ export function derive(state, ranks) {
     forced: !!forced,
     rankIdx,
     rank: ranks[rankIdx],
-    hue: ranks[colorIdx].hue,
+    hue: customActive ? state.ui.customHue : ranks[colorIdx].hue,
+    customUnlocked,
+    customActive,
     month: monthPercent(state.days, today, pct),
   };
 }

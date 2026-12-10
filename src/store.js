@@ -9,6 +9,7 @@ import { todayKey, setDayStart } from './logic/dates.js';
 import * as PJ from './logic/projects.js';
 import { isTest } from './env.js';
 import { SCHEMA_VERSION } from './schema.js';
+import { isHue } from './logic/color.js';
 
 const LOCAL_KEY = 'vantanyx:state:v1';
 
@@ -18,7 +19,7 @@ export const fresh = () => ({
   rules: JSON.parse(JSON.stringify(defaultRules)),
   days: {}, // { 'AAAA-MM-JJ': { v: { <idRègle>: valeur }, pct: 0-100, ex: false } }
   projects: {}, // { <id>: projet } (voir logic/projects.js)
-  ui: { bg: null, bgFit: null, colorIndex: 0, dayStart: 0 }, // dayStart : 0 (minuit) ou 4 (4 h du matin) ; bgFit : cadrage du fond { x, y, z } (voir logic/bgfit.js)
+  ui: { bg: null, bgFit: null, colorIndex: 0, customHue: null, colorCustom: false, dayStart: 0 }, // dayStart : 0 (minuit) ou 4 (4 h du matin) ; bgFit : cadrage du fond { x, y, z } (voir logic/bgfit.js)
 });
 
 // Données enregistrées avant l'arrivée des comptes (sert aussi à les importer dans un compte).
@@ -87,7 +88,7 @@ function mainPayload() {
     schemaVersion: SCHEMA_VERSION,
     profile: state.profile,
     rules: state.rules,
-    ui: { bgFit: state.ui.bgFit ?? null, colorIndex: state.ui.colorIndex || 0, dayStart: state.ui.dayStart === 4 ? 4 : 0 },
+    ui: { bgFit: state.ui.bgFit ?? null, colorIndex: state.ui.colorIndex || 0, customHue: isHue(state.ui.customHue) ? state.ui.customHue : null, colorCustom: state.ui.colorCustom === true, dayStart: state.ui.dayStart === 4 ? 4 : 0 },
   };
 }
 
@@ -108,7 +109,7 @@ export function stopRemote() {
 export function applyMain(data) {
   if (data.profile) state.profile = data.profile;
   if (Array.isArray(data.rules) && data.rules.length) state.rules = data.rules;
-  state.ui = { ...state.ui, bgFit: (data.ui && data.ui.bgFit) || null, colorIndex: (data.ui && data.ui.colorIndex) || 0, dayStart: data.ui && data.ui.dayStart === 4 ? 4 : 0 };
+  state.ui = { ...state.ui, bgFit: (data.ui && data.ui.bgFit) || null, colorIndex: (data.ui && data.ui.colorIndex) || 0, customHue: data.ui && isHue(data.ui.customHue) ? data.ui.customHue : null, colorCustom: !!(data.ui && data.ui.colorCustom === true), dayStart: data.ui && data.ui.dayStart === 4 ? 4 : 0 };
   notify();
 }
 
@@ -295,6 +296,15 @@ export const actions = {
   // Couleur de l'appli : l'index d'un rang débloqué (voir derive : jamais au-delà du rang atteint).
   setColor(index) {
     state.ui.colorIndex = index;
+    state.ui.colorCustom = false; // choisir une couleur de rang désactive la couleur libre (sa teinte reste mémorisée)
+    commit({ main: true });
+  },
+
+  // Couleur libre (teinte 0 à 359). Le déblocage (niveau) est vérifié à l'affichage : voir derive.
+  setCustomHue(hue) {
+    if (!isHue(hue)) return;
+    state.ui.customHue = hue;
+    state.ui.colorCustom = true;
     commit({ main: true });
   },
 
@@ -310,7 +320,7 @@ export const actions = {
   // les règles, la couleur, le cadrage et (s'il y en a un) le fond sont remplacés. Le pseudo ne change pas.
   importData(d) {
     state.rules = d.rules;
-    state.ui = { ...state.ui, colorIndex: d.ui.colorIndex, bgFit: d.ui.bgFit, dayStart: d.ui.dayStart ?? state.ui.dayStart };
+    state.ui = { ...state.ui, colorIndex: d.ui.colorIndex, bgFit: d.ui.bgFit, dayStart: d.ui.dayStart ?? state.ui.dayStart, customHue: d.ui.customHue === undefined ? state.ui.customHue : d.ui.customHue, colorCustom: d.ui.colorCustom === undefined ? state.ui.colorCustom : d.ui.colorCustom };
     if (d.bg) state.ui.bg = d.bg;
     Object.assign(state.days, d.days);
     const pids = Object.keys(d.projects || {});

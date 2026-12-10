@@ -150,3 +150,64 @@ tr:last-child td {
   min-width: 46px;
   text-align: center;
 }
+
+/* Couleur libre */
+.free {
+  margin-top: 10px;
+}
+
+.free-orb {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+}
+
+.free-orb.locked {
+  background: #15181d;
+}
+
+.hue-range {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 14px;
+  margin: 14px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 99px;
+  background: linear-gradient(90deg, hsl(0 80% 58%), hsl(60 80% 58%), hsl(120 80% 58%), hsl(180 80% 58%), hsl(240 80% 58%), hsl(300 80% 58%), hsl(359 80% 58%));
+  touch-action: pan-y;
+}
+
+.hue-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid #0c0e12;
+  box-shadow: 0 0 0 2px #fff, 0 2px 10px rgba(0, 0, 0, 0.6);
+}
+
+.hue-range::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid #0c0e12;
+  box-shadow: 0 0 0 2px #fff, 0 2px 10px rgba(0, 0, 0, 0.6);
+}
+
+.free-hex {
+  width: 140px;
+  margin: 0;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+.free .mu:last-child {
+  margin-top: 10px;
+}

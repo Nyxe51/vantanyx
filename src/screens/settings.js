@@ -51,8 +51,8 @@ export function renderSettings(state, sync) {
           <button class="${state.ui.dayStart === 4 ? 'on' : ''}" data-act="daystart" data-arg="4">4 h du matin</button>
         </div>
       </div>
-      <div class="glass card row link" data-act="sub" data-arg="fond">
-        <div><b>Fond de l’accueil</b><div class="mu">${state.ui.bg ? 'Photo personnalisée' : 'Image par défaut'}</div></div>
+      <div class="glass card row link" data-act="sub" data-arg="perso">
+        <div><b>Personnalisation</b><div class="mu">Fond de l’accueil, couleur de l’appli</div></div>
         <span class="mu">›</span>
       </div>
       <div class="glass card">

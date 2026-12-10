@@ -34,7 +34,9 @@ import { STATUSES as PJ_STATUSES } from './logic/projects.js';
 import { renderRoutine, renderTodo, setRoutine, getRoutineId, toggleAdding, setTodo, getTodo, setPendingFocus, takePendingFocus } from './screens/routine.js';
 import { renderRulesEditor, renderRuleForm, setEditing, getEditing } from './screens/rules.js';
 import { isActive } from './logic/rules.js';
-import { renderRanks, renderColors } from './screens/ranks.js';
+import { renderRanks } from './screens/ranks.js';
+import { renderPerso, orbBg } from './screens/perso.js';
+import { hexToHue, hueToHex } from './logic/color.js';
 import { renderBackground, initDraft, resetDraft, chooseFile, saveDraft, resetFit, removeBackground, bindBackgroundEditor } from './screens/background.js';
 import { DEFAULT_FIT } from './logic/bgfit.js';
 import ranksData from './data/ranks.json';
@@ -56,7 +58,7 @@ let ready = !firebaseEnabled; // en mode compte : vrai quand les données du com
 function subHtml(name, state, d) {
   if (name === 'reglages') return renderSettings(state, getSyncStatus());
   if (name === 'rangs') return renderRanks(state, d);
-  if (name === 'couleurs') return renderColors(state, d);
+  if (name === 'perso') return renderPerso(state, d);
   if (name === 'fond') return renderBackground();
   if (name === 'regles') return renderRulesEditor(state);
   if (name === 'regle') return renderRuleForm(state);
@@ -580,6 +582,42 @@ document.addEventListener('change', async (e) => {
 
 // Glisser / pincer / zoomer dans l'écran de réglage du fond.
 bindBackgroundEditor(document.getElementById('sub'));
+
+// Couleur libre : l'aperçu suit le curseur ou le code en direct ; l'enregistrement (donc l'envoi à Firestore) se fait au relâchement.
+function previewHue(hue, fromHex) {
+  document.documentElement.style.setProperty('--h', String(hue));
+  const sw = document.querySelector('[data-hueswatch]');
+  if (sw) sw.style.background = orbBg(hue);
+  const sl = document.querySelector('[data-hue]');
+  if (sl && Number(sl.value) !== hue) sl.value = hue;
+  const hx = document.querySelector('[data-hex]');
+  if (hx && !fromHex) hx.value = hueToHex(hue);
+}
+document.addEventListener('input', (e) => {
+  const sl = e.target.closest('[data-hue]');
+  if (sl) previewHue(Number(sl.value), false);
+  const hx = e.target.closest('[data-hex]');
+  if (hx) {
+    const r = hexToHue(hx.value);
+    if (r) previewHue(r.hue, true);
+  }
+});
+document.addEventListener('change', (e) => {
+  const sl = e.target.closest('[data-hue]');
+  if (sl) {
+    actions.setCustomHue(Number(sl.value));
+    return;
+  }
+  const hx = e.target.closest('[data-hex]');
+  if (!hx) return;
+  const r = hexToHue(hx.value);
+  if (!r) {
+    showToast('Code invalide (exemple : #4da3ff). Un gris n’a pas de teinte.');
+    render(); // remet la couleur d'avant
+    return;
+  }
+  actions.setCustomHue(r.hue);
+});
 
 // Appui long sur une règle.
 initHold(main, (id, j, wasDone) => actions.setCheck(id, j, !wasDone));
